@@ -84,6 +84,12 @@ published branch has**: `3434:0EA7`, `bcdDevice` 1.0.0 (the source says 1.1.1), 
 So the published source describes neither this board nor, probably, the colleague's: what Nazg
 builds on Keychron's commands must be checked on the board, not only read from the fork.
 
+**A K10 HE ISO tried by Rico at work (2026-11-28)** needed no new definition: Nazg drew it with
+the community bundle's Keychron file, `boards/keychron/keychron-k10-he-iso/` (`3434:0EA1`, the
+first version's ISO id), so the board reports that id -- Nazg offers no file of another VID:PID.
+The ISO file guessed from the ANSI V3's corrections (`dist/k10_he_0EA7/k10_he_iso_0EA7_fixed.json`,
+id `0EA7` and six key moves) is not needed; a V3 ISO, with its own id, has not been met.
+
 **Keychron's Launcher (v1.5.3) names it "Keychron K10 HE V3 ANSI RGB"** (Rico's screenshot,
 2026-11-08), which explains the unpublished firmware and the new PID: it is a third version of the
 board. Its HE Mode page:
