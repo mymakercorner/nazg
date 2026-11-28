@@ -4,7 +4,8 @@
 (see "Reporting a problem", at the end).*
 
 Nazg configures keyboards running **VIA** or **Vial** firmware: the keymap, knobs, layout options,
-macros, tap dances, combos, key overrides, QMK's settings, lighting, audio and a board's own menus.
+macros, tap dances, combos, key overrides, QMK's settings, lighting, audio, a board's own menus,
+and the switches of Keychron's Hall-effect keyboards.
 It is a desktop app for Windows, Linux and macOS, and it runs in a browser too. It needs no special
 firmware: a keyboard that works with VIA or Vial works with Nazg.
 
@@ -21,7 +22,8 @@ Contents:
 5. [How changes are written](#5-how-changes-are-written)
 6. [Vial's lock](#6-vials-lock)
 7. [The sections](#7-the-sections): Keymap, Layout, Macros, Tap Dance, Combos, Key Overrides,
-   Alt Repeat Key, QMK Settings, Lighting, Audio, a board's own menus, Device, Matrix, Diagnostics
+   Alt Repeat Key, QMK Settings, Lighting, Audio, a board's own menus, Switches, Device, Matrix,
+   Diagnostics
 8. [Saving a board to a file](#8-saving-a-board-to-a-file)
 9. [Settings](#9-settings)
 10. [Where Nazg keeps its files](#10-where-nazg-keeps-its-files)
@@ -596,6 +598,109 @@ board: moving one moves the other, and the panel says so.
 
 **A button runs at once, without asking**, as in VIA. Its label is the maker's own warning, for
 example "Factory reset (erases all settings and restarts)", so read it before clicking.
+
+### Switches
+
+*Keychron's Hall-effect keyboards*, such as the K10 HE, under **Board** in the column. Nazg finds
+them by asking the board, so the section shows whatever definition draws it. It does what
+Keychron's Launcher does, in the Launcher's words, so an owner coming from it finds the same names.
+**Each change is written at once** and saved on the board; a slider or a dragged point is written
+when let go. Nazg reads it back, and the Launcher shows what Nazg wrote, and the other way round.
+
+**The profiles are in the strip**: Default, Gaming and Gamepad, or the names written on the board.
+**Picking one makes the board use it**, as Fn + P + Z, X or C does on the keyboard. A profile
+switched from the keyboard is followed in Nazg within a second. The strip's end says the board's
+full travel -- estimated at first, measured once a key is pressed all the way down while testing --
+and holds **Calibrate...** and **Reset profile...**.
+
+**Selecting keys.** Click a key to select it, click again to unselect it: no Ctrl needed, a
+selection is built up click by click. Pressing a key on the board selects or unselects it too.
+**Select All** and **Clear** are on the panel's first line. **What you change applies to the
+selected keys, or to every key when none is selected** -- every key but the advanced ones (below),
+so that one click on Regular cannot wipe a gamepad. Pointing at a key shows all its settings.
+
+**Each key has one mode**, the five buttons on the panel's first line:
+
+- **Regular**: the key is pressed at its **Actuation Distance**, how far it goes down, and released
+  0.3 mm above it, which the firmware fixes. The board shows each key's distance under its name.
+- **Rapid Trigger** (⇅ on the key): pressed at its Actuation Distance, then, at any depth, released
+  as soon as it comes up by the **(Release) Reset Distance** and pressed again as soon as it goes
+  down by the **(Press) Trigger Distance**. Back 0.3 mm above the Actuation Distance, it starts
+  over. The panel says it step by step for the values shown.
+- **One Key Multiple Commands**: up to four keys sent by one, at four points of its travel --
+  **Starting Trigger** and **Bottom In** going down, **Bottom Out** and **Bounce Back** coming up.
+  The key is drawn going down and up, with its four points on the line: drag them, type their depth
+  beside them, or turn the wheel over them, 0.1 mm at a time. Under the line is a row per key sent.
+  **Click a point to tap** that key there; **drag from one point to another to hold** it between
+  them. Click a tap or a hold to remove it, drag a hold's end to move it. A legend under the rows
+  says the same. To add a key, click a key on the board above, or press it; **More keys...** opens
+  the picker for keys the board lacks. A key set to this mode starts by sending what it sent, held
+  from the first point to the last. It sends ordinary keys and modifiers only, on every layer: the
+  keymap is not used.
+- **Long-Press Switch**: one press holds the key down, the next lets it go.
+- **Gamepad Analog**: the key plays a game controller, by how far it goes down. Select one key,
+  then click the control it plays on the controller drawn in the panel: a stick's direction, a
+  trigger, a button. Gamepad keys carry the control in a violet badge, the same on the controller
+  drawing. Gamepad Analog opens with no key selected too, to see the controller and its settings:
+  **Keyboard keys enabled** (a gamepad key also types its key), **Controller Recognition Feature**
+  (off, the computer sees no controller), and **Standard** or **Xbox** controller. These three are
+  the whole board's, the same in every profile, and the last two take effect when the board is
+  next plugged in. As a Standard controller both triggers share one axis; as an Xbox controller
+  each has its own.
+
+A mode Nazg does not know is said, and the key is left as it is unless you choose another mode.
+When the keys differ, the panel says how, with the keys apart named and a **Select it** or
+**Select them** button.
+
+**SOCD**, after the modes: two keys, and what is sent while both are down -- A and D in a game,
+say. The pairs are on a line, each with its **×** to remove it. **+ Add pair**, then click or press
+the first key and the other; clicking two keys of the board adds one too. On the board a pair's
+keys show each other's name, joined by a wire on the right. Each choice is drawn, the two keys going
+down and up and what is sent:
+
+- **Last Key Priority** (a new pair's): the last key pressed is sent; let go of it and the other is
+  sent again.
+- **Absolute Priority**: the key you pick, with its two buttons, is always sent; let go of it and
+  the other is sent again.
+- **Neutral**: neither is sent while both are down.
+- **Rappy Snappy**: the key pressed deeper is sent; both at the bottom, the one held first.
+
+A pair's keys keep their own modes and distances. A pair the firmware leaves out -- one of its keys
+on One Key Multiple Commands, say -- says why. From SOCD, a mode button goes back to the keys and
+changes nothing.
+
+**Curve**, after SOCD: how far a stick goes for how far its key is pressed, four points on a graph,
+for the whole board, the same in every profile. Drag a point, or type its values beside the
+graph; **Linear** and **Smooth** are the Launcher's two curves, lit when the board holds one. Under
+the first point the stick stays still: a dead zone. The last point stays at the bottom. The curve
+plays the sticks and a Standard controller's triggers -- an Xbox controller's do not use it -- and
+the board lights the keys it plays.
+
+**Test keys**, on the panel's right, shows what a key does when pressed on the board, instead of
+selecting it. **Stop** ends it.
+
+- On a Regular or Rapid Trigger key: how far it goes, to 0.01 mm, and the points where it is
+  pressed and released. **Raw values** adds what the firmware reads: the sensor now, the calibrated
+  rest and bottom, the scale factor, each explained when pointed at.
+- On a One Key Multiple Commands key: its steps, as it plays them.
+- With gamepad keys: **what the computer receives** from this board's own controller -- both
+  sticks with the path they took, both triggers and the buttons -- picked among whatever controllers
+  there are. If the computer does not see the board as a controller, the panel says so, and why.
+- On SOCD: each key's travel over the last four seconds, sent or held back, and what was sent.
+  Nazg takes the computer's keys meanwhile, so an arrow or Space drives nothing.
+- On the curve: the key pressed is a dot following the curve.
+
+**Calibrate...** makes the board learn again where each key rests and where it bottoms out, as the
+Launcher does. Keep your hands off the keys and click **Start**: the keys are measured at rest. Then
+**press every key all the way down**, in any order; each turns green when done, and the panel counts
+them and names those left. It ends by itself once every key is done, and saves itself. Until then
+the keyboard types nothing, and Nazg shows nothing else: use the mouse. **Stop** keeps the keys done
+and leaves the others as they were. Unplugging the board keeps nothing. Calibrate when keys misfire
+or after changing switches -- a calibration left half done makes keys misfire.
+
+**Reset profile...** puts the profile shown back to the settings the board was made with for it:
+Default to Regular keys, Gaming to Rapid Trigger, Gamepad to its gamepad keys. Every change since is
+lost, advanced keys and SOCD pairs included. It asks first, and cannot be undone.
 
 ### Device
 
