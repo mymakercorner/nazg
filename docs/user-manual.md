@@ -613,6 +613,8 @@ switched from the keyboard is followed in Nazg within a second. The strip's end 
 full travel -- estimated at first, measured once a key is pressed all the way down while testing --
 and holds **Calibrate...** and **Reset profile...**.
 
+![The Default profile: every key Regular at 1.7 mm](user-manual/switches.png)
+
 **Selecting keys.** Click a key to select it, click again to unselect it: no Ctrl needed, a
 selection is built up click by click. Pressing a key on the board selects or unselects it too.
 **Select All** and **Clear** are on the panel's first line. **What you change applies to the
@@ -627,6 +629,9 @@ so that one click on Regular cannot wipe a gamepad. Pointing at a key shows all 
   as soon as it comes up by the **(Release) Reset Distance** and pressed again as soon as it goes
   down by the **(Press) Trigger Distance**. Back 0.3 mm above the Actuation Distance, it starts
   over. The panel says it step by step for the values shown.
+
+    ![Gaming: W A S D selected, on Rapid Trigger](user-manual/switches-rapid-trigger.png)
+
 - **One Key Multiple Commands**: up to four keys sent by one, at four points of its travel --
   **Starting Trigger** and **Bottom In** going down, **Bottom Out** and **Bounce Back** coming up.
   The key is drawn going down and up, with its four points on the line: drag them, type their depth
@@ -637,6 +642,9 @@ so that one click on Regular cannot wipe a gamepad. Pointing at a key shows all 
   the picker for keys the board lacks. A key set to this mode starts by sending what it sent, held
   from the first point to the last. It sends ordinary keys and modifiers only, on every layer: the
   keymap is not used.
+
+    ![Q: itself held all along, Left Shift near the bottom](user-manual/switches-dks.png)
+
 - **Long-Press Switch**: one press holds the key down, the next lets it go.
 - **Gamepad Analog**: the key plays a game controller, by how far it goes down. Select one key,
   then click the control it plays on the controller drawn in the panel: a stick's direction, a
@@ -647,6 +655,8 @@ so that one click on Regular cannot wipe a gamepad. Pointing at a key shows all 
   the whole board's, the same in every profile, and the last two take effect when the board is
   next plugged in. As a Standard controller both triggers share one axis; as an Xbox controller
   each has its own.
+
+    ![Gamepad Analog, testing: W and D on the left stick, LT](user-manual/switches-gamepad.png)
 
 A mode Nazg does not know is said, and the key is left as it is unless you choose another mode.
 When the keys differ, the panel says how, with the keys apart named and a **Select it** or
@@ -664,6 +674,8 @@ down and up and what is sent:
   the other is sent again.
 - **Neutral**: neither is sent while both are down.
 - **Rappy Snappy**: the key pressed deeper is sent; both at the bottom, the one held first.
+
+![SOCD on Gaming: three pairs, A and D on Last Key Priority](user-manual/switches-socd.png)
 
 A pair's keys keep their own modes and distances. A pair the firmware leaves out -- one of its keys
 on One Key Multiple Commands, say -- says why. From SOCD, a mode button goes back to the keys and
@@ -690,6 +702,10 @@ selecting it. **Stop** ends it.
   Nazg takes the computer's keys meanwhile, so an arrow or Space drives nothing.
 - On the curve: the key pressed is a dot following the curve.
 
+![Testing A and D: their travels, and what was sent](user-manual/switches-socd-test.png)
+
+![The curve, Linear: W 2.1 mm down, the stick at 61 %](user-manual/switches-curve.png)
+
 **Calibrate...** makes the board learn again where each key rests and where it bottoms out, as the
 Launcher does. Keep your hands off the keys and click **Start**: the keys are measured at rest. Then
 **press every key all the way down**, in any order; each turns green when done, and the panel counts
@@ -697,6 +713,8 @@ them and names those left. It ends by itself once every key is done, and saves i
 the keyboard types nothing, and Nazg shows nothing else: use the mouse. **Stop** keeps the keys done
 and leaves the others as they were. Unplugging the board keeps nothing. Calibrate when keys misfire
 or after changing switches -- a calibration left half done makes keys misfire.
+
+![Calibrating: 100 keys of 104 done, four left](user-manual/switches-calibration.png)
 
 **Reset profile...** puts the profile shown back to the settings the board was made with for it:
 Default to Regular keys, Gaming to Rapid Trigger, Gamepad to its gamepad keys. Every change since is
