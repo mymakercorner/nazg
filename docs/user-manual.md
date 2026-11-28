@@ -795,6 +795,10 @@ pin. With a row selected, columns with no key in it are struck through. The pane
 definition tells about the matrix: keys wired in parallel, a key drawn twice, a key outside the
 matrix.
 
+**Rewiring a handwired board** to a firmware already built: Wiring is the map. Each key's row and
+column is where the firmware expects its switch, so wire each one to the row and column Wiring shows
+for it, then check them with Live test on Switches.
+
 ### Diagnostics
 
 *Only on keyboards with a Leyden Jar controller* (Model F and Beam Spring replacements). Opening

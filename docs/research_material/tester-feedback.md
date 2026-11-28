@@ -296,13 +296,13 @@ a real Mac. Nothing said about Gatekeeper or Input Monitoring.
 | # | What | Kind | Verdict | Done |
 |---|---|---|---|---|
 | 13 | Graphics a bit blurry on macOS | Bug? | Nothing wrong found in the code; needs a clean picture | asked |
-| 14 | No word in a WebKit browser (Orion) that WebHID is missing | Bug | The message exists; why it was not seen is unknown | asked |
+| 14 | No word in a WebKit browser (Orion) that WebHID is missing | Bug | The message exists; why it was not seen is unknown | asked; the page says when Nazg cannot start, 2026-11-28 |
 | 15 | The space key's legend is empty | Design | True on his board: a 1u thumb space has no telling shape | 2026-11-16, agreed with Rico |
 | 16 | The Vial unlock bar should be more visible | Design | Thin by Rico's choice (2026-10-18) | 2026-11-16, from a mockup |
 | 17 | Switches as the key test's default | Design | Against Rico's choice (2026-10-26); remembering the choice answers it | 2026-11-16, both |
 | 18 | The host layout in the menu bar, as in Vial | Design | True: one combo in Settings, hard to find; wanted in the header (Rico, 2026-11-16) | 2026-11-16, from a mockup |
 | 19 | International keycodes not recognised; show what `S(KC_7)` types | Feature | True: Nazg knows no `DE_*` name, and draws a shifted key as its keycap | 2026-11-16, from a mockup |
-| 20 | Liked: colour coding, wiring view, the picker's international keys | Praise | Wiring as a help to rewire a handwired board | n/a |
+| 20 | Liked: colour coding, wiring view, the picker's international keys | Praise | Wiring as a help to rewire a handwired board | in the manual, 2026-11-28 |
 | 21 | The icon | Taste | Kept as it is (Rico, 2026-11-16) | n/a |
 
 ## 13. Blurry on macOS
@@ -372,6 +372,14 @@ Chrome's extension APIs) and Nazg showed an empty list.
 **Proposed**: ask him which of the three he saw. Whatever the answer, the page should say when
 the runtime fails (`Module.onAbort` in `shell.html`, its text in `#status`) instead of staying blank.
 If Orion has a `navigator.hid` that does not work, the test becomes whether `requestDevice` exists.
+
+**Built** (2026-11-28, `shell.html` only): the page asks for WebAssembly and WebGL 2 before Nazg
+loads -- lacking either, Nazg is not started (`noInitialRun`) and the page says "Nazg cannot run in
+this browser"; a runtime abort (`Module.onAbort`) or the script not arriving (an `error` heard on its
+element) says "Nazg could not start", reload. Both name the browsers that work, link the desktop
+download, and give the browser's own reason, small. Seen in the app's browser: the `.wasm` missing,
+`nazg.js` missing, and WebAssembly removed before the page ran; a normal start unchanged. Orion's
+answer is still wanted: a `navigator.hid` that exists and does not work would pass all of this.
 
 ## 15. The space key's legend is empty
 
@@ -519,7 +527,8 @@ name. Tests: `keycap_legend`, `host_names`.
 
 The colour coding of modifiers and custom keys; the wiring view -- "could also be some substantial
 help if rebuilding handwires with a already present firmware", a use not written anywhere yet; the
-picker's Basic tab showing his layout's keys. Nothing to do; the wiring use could go in the manual.
+picker's Basic tab showing his layout's keys. Nothing to do; the wiring use could go in the manual --
+**in it** since 2026-11-28 (Matrix, after Wiring).
 
 ## 21. The icon
 
