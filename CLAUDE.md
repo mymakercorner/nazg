@@ -123,15 +123,18 @@ exists, where, and how far it has been proven.
     dots, the Bin map -- the calibration one row per bin, full width (2026-11-29, seen working on Rico's F77) -- a
     key's last presses; the key pressed followed in large type; the threshold margins and
     the numbers under each key's name, always -- no Levels button since 2026-11-17 -- for everyone; opening as last
-    left, kept in `settings.json`, at first on Signal levels, the Leyden Jar tool's view), Device (the controller's, Vial's and USB's
-    information, Enter bootloader, Erase EEPROM). Key output off while it shows: on again is the
+    left, kept in `settings.json`, at first on Signal levels, the Leyden Jar tool's view); its Device page went to the
+    Device section (2026-11-29). Key output off while it shows: on again is the
     channel's farewell, written whenever the board closes, the transport's shutdown included. Each
     reading is one request series on the transport's worker, not a frame per round trip. A polling
     section holds nothing back (`Section::IsPolling()`): App's `WhenBoardIdle()` stops it first.
-  - **Device** (Tools, every board; `ui/NazgDeviceSection.*`) -- enter the bootloader where the
-    firmware has the command (a secure Vial build, unlocked) and say how elsewhere, the key holding
-    `QK_BOOT` lit; reset the keymap (keys and knobs, as built); empty the macros. Each asks; a
-    reset loads the board again. A Leyden Jar board keeps Diagnostics' own too.
+  - **Device** (Tools, every board; `ui/NazgDeviceSection.*`) -- the information first, read once: Vial's
+    or VIA's (which definition) and USB's, a Leyden Jar controller's beside them; then the buttons in one
+    row, each explained in its tooltip: enter the bootloader where the firmware has the command (a
+    Leyden Jar's own, locked or not; a secure Vial build, unlocked) and say how elsewhere, the key holding
+    `QK_BOOT` lit; reset the keymap (keys and knobs, as built); empty the macros; a Leyden Jar's Erase
+    EEPROM. Each asks; a reset loads the board again. Device in one place since 2026-11-29 (seen working,
+    Rico), Diagnostics' own Device page gone.
   - **A board's own menus** (VIA V3 custom menus, Board group) -- submenus in the strip, lines in two
     columns, showIf, sliders tied by constraints, Keymap's picker under the lines, written at once
     (`ui/NazgCustomMenuSection.*`, `adapters/via/NazgViaCustomMenu.*`). Read per submenu when shown.

@@ -2628,7 +2628,7 @@ Chosen on the mockup (Rico, 2026-10-18):
   board holds; the dialog offering Save to file... itself was declined.
 - **A Leyden Jar board keeps both**: the Device section, and Diagnostics' Device view with the
   Leyden Jar's own bootloader and erase -- which work on an insecure build too, so the Device
-  section's line points there.
+  section's line points there. *Replaced 2026-11-29*: Device in one place, below.
 
 As built (2026-10-18), where it differs from the mockup or adds to it:
 
@@ -2638,6 +2638,23 @@ As built (2026-10-18), where it differs from the mockup or adds to it:
 - **After a reset Nazg loads the board again** (`Section::TakeBoardChanged()`), asking first about
   changes not written in other sections; **after the bootloader** the list says where it went, as
   Diagnostics does.
+
+**Device in one place** (Rico, 2026-11-29; tester-feedback.md, 26 -- a Leyden Jar board had a second
+Device page in Diagnostics, and the tester found Tools > Device nearly empty). Mockup:
+[ui-design/device-in-one-place.html](ui-design/device-in-one-place.html). Built the same day, seen working
+by Rico:
+
+- **Tools > Device holds it all**, Diagnostics' strip keeping Signal levels and Key presses; a page
+  saved as "device" in `settings.json` opens Signal levels.
+- **The information first, on every board**, read once when the section is first shown, key output
+  left on: the Leyden Jar controller's on its boards (protocol, switches, wiring, both matrices, the
+  half), then Vial's (UID, VIA protocol, the definition's size) or VIA's (which definition draws it),
+  then USB's. The calibration is left to Signal levels' Bin map; the protocol to the header.
+- **The buttons in one row** under it, **what each does in its tooltip**, not beside it -- height. A
+  board without a bootloader command says how under them: no button to carry it.
+- **A Leyden Jar board enters its bootloader and erases its EEPROM through its controller's
+  commands**, locked or insecure, so nothing is lit for `QK_BOOT` there. **Every action asks first**,
+  the bootloader too -- Diagnostics entered it at once, as the Leyden Jar tool.
 
 ## The Switches section
 

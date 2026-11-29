@@ -1,16 +1,23 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 Rico <rico@mymakercorner.com>
 //
-// DeviceSection - what is done to the board as a whole, on every VIA and Vial board (ui-design.md,
-// "The Device section", after the mockup ui-design/board-actions.html): enter its bootloader, put
-// back the keymap its firmware was built with, empty its macros. In the column's Tools group.
+// DeviceSection - the board as a whole, on every VIA and Vial board (ui-design.md, "The Device
+// section", after the mockups ui-design/board-actions.html and ui-design/device-in-one-place.html):
+// what it is -- its Vial or VIA and USB information, a Leyden Jar controller's beside them -- then
+// what can be done to it: enter its bootloader, put back the keymap its firmware was built with,
+// empty its macros, and on a Leyden Jar board erase its EEPROM. In the column's Tools group.
 //
-// The firmware decides what can be done (via-vial-commands.md). Only a secure Vial build enters its
-// bootloader on command, and only unlocked; elsewhere the section says how instead -- the key
-// holding QK_BOOT, lit on the board, or the reset button. The two resets work everywhere. Each of
-// the three asks first. After a reset Nazg loads the board again (TakeBoardChanged()); after the
-// bootloader the board is gone, and the list says where (BoardLeft()). A Leyden Jar board keeps
-// its own in Diagnostics, beside this (Rico, 2026-10-18).
+// One place for all of it (Rico, 2026-11-29; tester-feedback.md, 26): a Leyden Jar board had a second
+// Device page in Diagnostics. The information first, read when the section is first shown; the
+// buttons in one row under it, what each does in its tooltip, not beside it, for height.
+//
+// The firmware decides what can be done (via-vial-commands.md). A Leyden Jar board enters its
+// bootloader and erases its EEPROM through the controller's own commands, which answer locked and on
+// an insecure build. Elsewhere only a secure Vial build enters its bootloader on command, and only
+// unlocked; elsewhere still the section says how instead -- the key holding QK_BOOT, lit on the
+// board, or the reset button. The two resets work everywhere. Every action asks first. After a reset
+// Nazg loads the board again (TakeBoardChanged()); after the bootloader or the erase the board is
+// gone, and the list says where (BoardLeft()).
 //
 // ImGui only, no SDL: compiled into the application, not into nazg_core.
 
@@ -20,8 +27,10 @@
 #include <string>
 #include <vector>
 
+#include "adapters/leydenjar/NazgLeydenJarProtocol.h"
 #include "adapters/vial/NazgVialProtocol.h"
 #include "async/NazgTask.h"
+#include "library/NazgDefinitionChoice.h"
 #include "model/NazgKeyboard.h"
 #include "transport/NazgHidTransport.h"
 #include "ui/NazgKeycapLegend.h"
@@ -32,10 +41,12 @@ namespace nazg
     class DeviceSection : public Section
     {
     public:
-        // The board at `path`, loaded into `keyboard`; `lock` its Vial lock, none without one. All
-        // outlive the section -- ui/NazgSection.h.
+        // The board at `path`, loaded into `keyboard`; `lock` its Vial lock, none without one;
+        // `identity` its USB description; `definitionSource` where its definition came from. All but
+        // the identity outlive the section -- ui/NazgSection.h.
         DeviceSection(HidTransport& transport, std::string path, const Keyboard& keyboard, const LegendSettings& legends,
-                      const std::optional<vial::UnlockStatus>& lock);
+                      const std::optional<vial::UnlockStatus>& lock, DeviceIdentity identity,
+                      const std::string& definitionSource);
 
         [[nodiscard]] std::string_view Name() const override { return "Device"; }
         [[nodiscard]] Icon             ColumnIcon() const override { return Icon::Cpu; }
@@ -55,12 +66,16 @@ namespace nazg
             Bootloader,
             ResetKeymap,
             EmptyMacros,
+            EraseEeprom,   // a Leyden Jar board's
         };
 
         // The firmware enters its bootloader on command: a secure Vial build. Locked, it must be
         // unlocked first.
         [[nodiscard]] bool CanJump() const;
         [[nodiscard]] bool IsLocked() const;
+
+        // A Leyden Jar controller: its own bootloader and erase, locked or not.
+        [[nodiscard]] bool IsLeydenJar() const { return m_Keyboard.report.isLeydenJar; }
 
         // Where QK_BOOT sits, for a board that cannot jump: the first layer holding it, -1 for none.
         [[nodiscard]] int BootLayer() const;
@@ -94,9 +109,14 @@ namespace nazg
         };
         [[nodiscard]] std::vector<PathStep> BootPath() const;
 
-        void DrawBootloaderLine();
+        // A board with no bootloader command: how to get there instead, in words.
+        [[nodiscard]] std::string HowToBoot() const;
+
+        void DrawInformation();
+        void DrawActions();
         void DrawQuestion();
 
+        Task<void> ReadInformation();
         Task<void> Run(Action action);
 
         HidTransport&                            m_Transport;
@@ -104,11 +124,20 @@ namespace nazg
         const Keyboard&                          m_Keyboard;
         const LegendSettings&                    m_Legends;
         const std::optional<vial::UnlockStatus>& m_Lock;
+        DeviceIdentity                           m_Identity;
+        const std::string&                       m_DefinitionSource;
+
+        // What the board said of itself, read once, when the section is first shown.
+        Task<void>                               m_Reading;
+        std::optional<leydenjar::ControllerInfo> m_Controller;   // a Leyden Jar board's
+        std::optional<vial::Identity>            m_Vial;         // a Vial board's
+        uint32_t                                 m_DefinitionSize = 0;
+        std::string                              m_ReadFailure;
 
         Action      m_Asked = Action::None;   // the question shown
         Task<void>  m_Request;
         std::string m_Message;                // what failed
         bool        m_Changed = false;        // a reset done: the board is loaded again
-        std::string m_Left;                   // the bootloader entered: what the list says
+        std::string m_Left;                   // the bootloader entered, or the EEPROM erased: what the list says
     };
 }

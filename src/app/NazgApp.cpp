@@ -1409,6 +1409,7 @@ namespace nazg
             const SectionContext context{ m_Transport,
                                           m_Board.path,
                                           m_Board.identity,
+                                          m_Board.definitionSource,
                                           *m_Board.keyboard,
                                           m_Settings.legends,
                                           m_Board.lock,

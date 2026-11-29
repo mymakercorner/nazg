@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <exception>
 #include <utility>
 
@@ -25,23 +26,19 @@ namespace nazg
             return ImGui::CalcTextSize(label, nullptr, true).x + 2 * ImGui::GetStyle().FramePadding.x;
         }
 
-        void Muted(const char* words)
-        {
-            ImGui::SameLine();
-            ImGui::AlignTextToFramePadding();
-            ColouredText(PanelColour::Muted, "%s", words);
-        }
     }
 
     DeviceSection::DeviceSection(HidTransport& transport, std::string path, const Keyboard& keyboard,
-                                 const LegendSettings& legends, const std::optional<vial::UnlockStatus>& lock)
-        : m_Transport(transport), m_Path(std::move(path)), m_Keyboard(keyboard), m_Legends(legends), m_Lock(lock)
+                                 const LegendSettings& legends, const std::optional<vial::UnlockStatus>& lock,
+                                 DeviceIdentity identity, const std::string& definitionSource)
+        : m_Transport(transport), m_Path(std::move(path)), m_Keyboard(keyboard), m_Legends(legends), m_Lock(lock),
+          m_Identity(std::move(identity)), m_DefinitionSource(definitionSource)
     {
     }
 
     bool DeviceSection::IsBusy() const
     {
-        return m_Request.IsValid() && !m_Request.IsDone();
+        return (m_Request.IsValid() && !m_Request.IsDone()) || (m_Reading.IsValid() && !m_Reading.IsDone());
     }
 
     bool DeviceSection::TakeBoardChanged()
@@ -167,7 +164,8 @@ namespace nazg
     {
         DescribeLegends(board, m_Keyboard, 0, m_Legends);
 
-        const int layer = CanJump() ? -1 : BootLayer();
+        // A Leyden Jar board enters its bootloader by command, locked or not: nothing lit.
+        const int layer = CanJump() || IsLeydenJar() ? -1 : BootLayer();
         if (layer < 0)
             return;
         const std::vector<PathStep> path = BootPath();
@@ -242,11 +240,14 @@ namespace nazg
     }
 
     // ------------------------------------------------------------------------------------------
-    // The panel.
+    // The panel: the information first, the actions in one row under it (Rico, 2026-11-29).
 
     void DeviceSection::DrawPanel()
     {
         const BoardReport& report = m_Keyboard.report;
+
+        if (!m_Reading.IsValid())
+            m_Reading = ReadInformation();
 
         ImGui::TextUnformatted(m_Keyboard.Name().c_str());
         ImGui::SameLine();
@@ -256,30 +257,11 @@ namespace nazg
                      qmk::KeycodeVersionName(m_Keyboard.keycodeVersion));
         ImGui::Spacing();
 
+        DrawInformation();
+        ImGui::Separator();
+
         ImGui::BeginDisabled(IsBusy());
-        if (ImGui::BeginTable("lines", 2, ImGuiTableFlags_SizingFixedFit))
-        {
-            ImGui::TableSetupColumn("name", ImGuiTableColumnFlags_WidthFixed);
-            ImGui::TableSetupColumn("controls", ImGuiTableColumnFlags_WidthStretch);
-
-            (void)BeginLine("Firmware");
-            DrawBootloaderLine();
-
-            (void)BeginLine("Keymap");
-            if (ImGui::Button("Reset keymap..."))
-                m_Asked = Action::ResetKeymap;
-            Muted("every layer's keys and knobs, as the firmware was built");
-
-            if (report.macroCount > 0)
-            {
-                (void)BeginLine("Macros");
-                if (ImGui::Button("Empty macros..."))
-                    m_Asked = Action::EmptyMacros;
-                const std::string all = "all " + std::to_string(report.macroCount);
-                Muted(all.c_str());
-            }
-            ImGui::EndTable();
-        }
+        DrawActions();
         ImGui::EndDisabled();
 
         if (!m_Message.empty())
@@ -292,20 +274,183 @@ namespace nazg
         DrawQuestion();
     }
 
-    void DeviceSection::DrawBootloaderLine()
+    // Read once: none of it changes while the board is plugged in. A Leyden Jar controller's own
+    // commands, then Vial's; key output stays on -- nothing here reads keys.
+    Task<void> DeviceSection::ReadInformation()
     {
-        if (CanJump())
+        try
         {
-            ImGui::BeginDisabled(IsLocked());
-            if (ImGui::Button("Enter bootloader..."))
-                m_Asked = Action::Bootloader;
-            ImGui::EndDisabled();
-            if (IsLocked())
-                Muted("Vial lets only an unlocked board do this: click Locked in the header.");
+            HidDeviceChannel channel = co_await HidDeviceChannel::Open(m_Transport, m_Path);
+            if (IsLeydenJar())
+            {
+                leydenjar::Protocol leydenJar(channel);
+                m_Controller = co_await leydenjar::ReadControllerInfo(leydenJar);
+            }
+            if (m_Keyboard.report.isVial)
+            {
+                vial::Protocol vial(channel);
+                m_Vial           = co_await vial.Detect();
+                m_DefinitionSize = co_await vial.GetDefinitionSize();
+            }
+        }
+        catch (const std::exception& failure)
+        {
+            m_ReadFailure = std::string("The board's information could not be read: ") + failure.what();
+        }
+    }
+
+    // In columns, as the Leyden Jar Diagnostic Tool shows it: the controller's on a Leyden Jar board,
+    // then Vial's or VIA's, then USB's -- on every board (Rico, 2026-11-29). The protocol is the
+    // header's; the calibration Signal levels' Bin map's.
+    void DeviceSection::DrawInformation()
+    {
+        if (!m_ReadFailure.empty())
+        {
+            ImGui::PushTextWrapPos(0.0f);
+            ColouredText(PanelColour::Warning, "%s", m_ReadFailure.c_str());
+            ImGui::PopTextWrapPos();
+        }
+        else if (!m_Reading.IsDone())
+        {
+            ColouredText(PanelColour::Muted, "Reading the board...");
             return;
         }
 
-        // Says how instead (Rico, 2026-10-18): the key holding QK_BOOT, else the reset button.
+        char       text[160];
+        const auto line = [](const char* name, const std::string& value)
+        {
+            ImGui::TableNextRow();
+            ImGui::TableNextColumn();
+            ColouredText(PanelColour::Muted, "%s", name);
+            ImGui::TableNextColumn();
+            ImGui::TextUnformatted(value.c_str());
+        };
+
+        const bool controller = m_Controller.has_value();
+        // Unwrapped: in a column sized to fit, wrapping would fit it to one character.
+        ImGui::PushTextWrapPos(-1.0f);
+        if (ImGui::BeginTable("information", controller ? 3 : 2, ImGuiTableFlags_BordersInnerV))
+        {
+            if (controller)
+            {
+                const leydenjar::ControllerInfo& info    = *m_Controller;
+                const leydenjar::Details&        details = info.details;
+                ImGui::TableNextColumn();
+                ImGui::TextUnformatted("Leyden Jar");
+                if (ImGui::BeginTable("controller", 2, ImGuiTableFlags_SizingFixedFit))
+                {
+                    std::snprintf(text, sizeof(text), "%u.%u.%u", info.version.major, info.version.mid, info.version.minor);
+                    line("Protocol", text);
+                    line("Switches", details.technology == leydenjar::SwitchTechnology::BeamSpring ? "Beam Spring" : "Model F");
+                    const uint8_t wiring = info.mapping.wiring;
+                    line("Wiring", wiring == static_cast<uint8_t>(leydenjar::MatrixWiring::LeydenJar)  ? "the Leyden Jar's own"
+                                   : wiring == static_cast<uint8_t>(leydenjar::MatrixWiring::XWhatsit) ? "an xwhatsit's"
+                                   : wiring == static_cast<uint8_t>(leydenjar::MatrixWiring::Wcass)    ? "a Wcass's"
+                                                                                                       : "unknown");
+                    std::snprintf(text, sizeof(text), "%u rows x %u columns", details.logicalRows, details.logicalColumns);
+                    line("QMK matrix", text);
+                    std::snprintf(text, sizeof(text), "%u rows x %u columns", details.controllerRows, details.controllerColumns);
+                    line("Controller", text);
+                    if (info.version >= leydenjar::c_SplitVersion)
+                        line("Half", info.isLeftHalf ? "left" : "right");
+                    ImGui::EndTable();
+                }
+            }
+
+            ImGui::TableNextColumn();
+            ImGui::TextUnformatted(m_Keyboard.report.isVial ? "Vial" : "VIA");
+            if (ImGui::BeginTable("protocol", 2, ImGuiTableFlags_SizingFixedFit))
+            {
+                if (m_Keyboard.report.isVial)
+                {
+                    if (m_Vial)
+                    {
+                        std::snprintf(text, sizeof(text), "%016llX", static_cast<unsigned long long>(m_Vial->keyboardUid));
+                        line("Keyboard UID", text);
+                    }
+                    line("VIA protocol", std::to_string(m_Keyboard.report.viaProtocol));
+                    if (m_Vial)
+                        line("Definition", std::to_string(m_DefinitionSize) + " bytes, from the board");
+                }
+                else
+                {
+                    line("Definition", m_DefinitionSource);   // which file, which version (tester-feedback.md, 12)
+                }
+                ImGui::EndTable();
+            }
+
+            ImGui::TableNextColumn();
+            ImGui::TextUnformatted("USB");
+            if (ImGui::BeginTable("usb", 2, ImGuiTableFlags_SizingFixedFit))
+            {
+                std::snprintf(text, sizeof(text), "%04X : %04X", m_Identity.vendorId, m_Identity.productId);
+                line("Vendor : product", text);
+                if (!m_Identity.manufacturer.empty())
+                    line("Manufacturer", m_Identity.manufacturer);
+                std::snprintf(text, sizeof(text), "%X.%02X", m_Identity.release >> 8, m_Identity.release & 0xFF);
+                line("Release", text);
+                line("Interface", "usage page FF60, usage 61");
+                ImGui::EndTable();
+            }
+            ImGui::EndTable();
+        }
+        ImGui::PopTextWrapPos();
+    }
+
+    // In one row, what each does in its tooltip (Rico, 2026-11-29: height). A board with no
+    // bootloader command says how under them: there is no button to carry it.
+    void DeviceSection::DrawActions()
+    {
+        bool       first  = true;
+        const auto action = [this, &first](const char* label, Action act, const std::string& tip, bool enabled, bool red)
+        {
+            if (!first)
+                ImGui::SameLine();
+            first = false;
+            ImGui::BeginDisabled(!enabled);
+            if (red)
+                ImGui::PushStyleColor(ImGuiCol_Text, ColourOf(PanelColour::Error));
+            if (ImGui::Button(label))
+                m_Asked = act;
+            if (red)
+                ImGui::PopStyleColor();
+            ImGui::EndDisabled();
+            ImGui::SetItemTooltip("%s", tip.c_str());
+        };
+
+        const std::string boot = "Restarts the keyboard in its bootloader, to flash a new firmware: it leaves Nazg and "
+                                 "shows as a drive.";
+        if (IsLeydenJar())
+            action("Enter bootloader...", Action::Bootloader, boot, true, false);
+        else if (CanJump())
+            action("Enter bootloader...", Action::Bootloader,
+                   IsLocked() ? boot + "\nVial lets only an unlocked board do this: click Locked in the header." : boot,
+                   !IsLocked(), false);
+
+        action("Reset keymap...", Action::ResetKeymap, "Puts every layer's keys and knobs back as the firmware was built.",
+               true, false);
+        if (m_Keyboard.report.macroCount > 0)
+            action("Empty macros...", Action::EmptyMacros,
+                   "Empties all " + std::to_string(m_Keyboard.report.macroCount) +
+                       " macros: keys that play one stay, and play nothing.",
+                   true, false);
+        if (IsLeydenJar())
+            action("Erase EEPROM...", Action::EraseEeprom,
+                   "Puts everything the keyboard keeps -- layers, macros, tap dances, combos, overrides, settings -- back "
+                   "to the firmware's own. The keyboard restarts.",
+                   true, true);
+
+        if (!IsLeydenJar() && !CanJump())
+        {
+            ImGui::PushTextWrapPos(0.0f);
+            ColouredText(PanelColour::Muted, "%s", HowToBoot().c_str());
+            ImGui::PopTextWrapPos();
+        }
+    }
+
+    // Says how instead (Rico, 2026-10-18): the key holding QK_BOOT, else the reset button.
+    std::string DeviceSection::HowToBoot() const
+    {
         std::string how = m_Keyboard.report.isVial ? "This Vial firmware was built insecure, without the bootloader command: "
                                                    : "VIA's firmware has no bootloader command: ";
         const int                   layer = BootLayer();
@@ -321,16 +466,11 @@ namespace nazg
                    "or press the board's reset button.";
         else
             how += "press the board's reset button, or put QK_BOOT on a key in Keymap.";
-        if (m_Keyboard.report.isLeydenJar)
-            how += " Or Diagnostics, in Device.";
-
-        ImGui::AlignTextToFramePadding();
-        ImGui::PushTextWrapPos(0.0f);
-        ColouredText(PanelColour::Muted, "%s", how.c_str());
-        ImGui::PopTextWrapPos();
+        return how;
     }
 
     // In a dialog, saying what goes and what stays (Rico, 2026-10-18: Cancel and the action, no more).
+    // Every action asks, the Leyden Jar's bootloader too (Rico, 2026-11-29).
     void DeviceSection::DrawQuestion()
     {
         const std::string name = m_Keyboard.Name();
@@ -361,6 +501,13 @@ namespace nazg
                    " macros are emptied. Keys that play one stay, and play nothing.";
             keep  = "To keep them, Save to file... first: Load from file... brings them back.";
             act   = "Empty macros";
+            break;
+        case Action::EraseEeprom:
+            title = "Erase the EEPROM of the " + name + "?";
+            says  = "Every layer, macro, tap dance, combo, key override and QMK setting goes back to the firmware's own. "
+                    "It cannot be undone. The board restarts and comes back in the list.";
+            keep  = "To keep them, Save to file... first: Load from file... brings them back.";
+            act   = "Erase";
             break;
         }
 
@@ -414,7 +561,27 @@ namespace nazg
         try
         {
             HidDeviceChannel channel = co_await HidDeviceChannel::Open(m_Transport, m_Path);
-            via::Protocol    protocol(channel);
+
+            // A Leyden Jar board leaves through its controller's commands, which answer locked too.
+            // Not answered: hotplug sees the board go, and the list says where.
+            if (IsLeydenJar() && (action == Action::Bootloader || action == Action::EraseEeprom))
+            {
+                leydenjar::Protocol leydenJar(channel);
+                if (action == Action::EraseEeprom)
+                {
+                    co_await leydenJar.EraseEeprom();
+                    m_Left = "The " + m_Keyboard.Name() + " was erased and is restarting -- it comes back in the list.";
+                }
+                else
+                {
+                    co_await leydenJar.EnterBootloader();
+                    m_Left = "The " + m_Keyboard.Name() + " left for its bootloader -- it shows as a drive, RPI-RP2. "
+                             "Flash it, and it comes back in the list.";
+                }
+                co_return;
+            }
+
+            via::Protocol protocol(channel);
             switch (action)
             {
             case Action::Bootloader:
@@ -429,14 +596,16 @@ namespace nazg
                 co_await protocol.ResetMacros();
                 m_Changed = true;
                 break;
+            case Action::EraseEeprom:
             case Action::None:
                 break;
             }
         }
         catch (const std::exception& failure)
         {
-            m_Message = std::string(action == Action::Bootloader ? "The bootloader could not be entered: "
+            m_Message = std::string(action == Action::Bootloader    ? "The bootloader could not be entered: "
                                     : action == Action::ResetKeymap ? "The keymap could not be reset: "
+                                    : action == Action::EraseEeprom ? "The EEPROM could not be erased: "
                                                                     : "The macros could not be emptied: ") +
                         failure.what();
         }

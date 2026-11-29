@@ -64,7 +64,8 @@ namespace nazg
         case SectionKind::Switches:
             return std::make_unique<SwitchesSection>(transport, path, keyboard, legends);
         case SectionKind::Device:
-            return std::make_unique<DeviceSection>(transport, path, keyboard, legends, context.lock);
+            return std::make_unique<DeviceSection>(transport, path, keyboard, legends, context.lock, context.identity,
+                                                   context.definitionSource);
         case SectionKind::Diagnostics:
             return std::make_unique<DiagnosticsSection>(transport, path, keyboard, legends, context.safeMargins,
                                                         context.diagnosticsPage, context.identity, context.definitionBytes,

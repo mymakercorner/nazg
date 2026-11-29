@@ -722,18 +722,28 @@ lost, advanced keys and SOCD pairs included. It asks first, and cannot be undone
 
 ### Device
 
-On every board, in **Tools**:
+On every board, in **Tools**: what the keyboard is, then what can be done to it.
+
+**The information**: Vial's -- the keyboard's UID, its VIA protocol, the size of the definition it
+carries -- or, on a VIA board, which definition draws it; and USB's -- vendor and product IDs,
+manufacturer, release. On a keyboard with a **Leyden Jar controller**, the controller's too: its
+protocol, the switches, the wiring, the QMK and controller matrix sizes. Its calibration is in
+Diagnostics, Signal levels' **Bin map**.
+
+**The buttons**, in one row -- hover one to see what it does:
 
 - **Enter bootloader...**: the keyboard restarts in its bootloader, ready for new firmware. It
-  leaves Nazg, and comes back in the list once flashed. VIA has no command for this, and neither
-  has a Vial firmware built insecure. The section then says how instead: the lit key holding
-  `QK_BOOT`, the board's reset button, or putting `QK_BOOT` on a key in Keymap. When `QK_BOOT`
-  is on another layer, the layer keys that lead there are lit too, and the board shows them pressed
-  in turn, then the `QK_BOOT` key -- held down to the end, or tapped. On a locked Vial board, unlock
-  first.
+  leaves Nazg, and comes back in the list once flashed. A Leyden Jar controller does it locked or
+  not. VIA has no command for this, and neither has a Vial firmware built insecure. The section then
+  says how instead, under the buttons: the lit key holding `QK_BOOT`, the board's reset button, or
+  putting `QK_BOOT` on a key in Keymap. When `QK_BOOT` is on another layer, the layer keys that
+  lead there are lit too, and the board shows them pressed in turn, then the `QK_BOOT` key -- held
+  down to the end, or tapped. On a locked Vial board, unlock first.
 - **Reset keymap...**: every layer's keys and knobs go back to the keymap the firmware was built
   with. Macros, lighting, layout options and Vial's features stay.
 - **Empty macros...**: every macro is emptied. Keys that play one stay, and play nothing.
+- **Erase EEPROM...**, on a Leyden Jar keyboard: every layer, macro, tap dance, combo, override and
+  setting goes back to the firmware's own, and the keyboard restarts. It cannot be undone.
 
 ![The Device section on a VIA board](user-manual/device.png)
 
@@ -838,9 +848,6 @@ Level Monitor. The strip has:
   or the controller. QMK's matrix and the controller are two separate reads of the same switches:
   on a healthy board they look the same, and a key lit in one and not the other points at the
   mapping between the controller's connectors and QMK's rows and columns.
-- **Device**: the controller's information, **Enter bootloader**, and **Erase EEPROM**, which puts
-  every layer, macro, tap dance, combo, override and setting back to the firmware's own. Erase asks
-  first. It cannot be undone.
 
 ---
 

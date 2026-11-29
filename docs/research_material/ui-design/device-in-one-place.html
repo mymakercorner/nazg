@@ -11,12 +11,14 @@
      which answer on an insecure build and on a locked one.
 
      Proposed: Tools > Device holds it all on a Leyden Jar board, and Diagnostics' strip loses Device.
-     The variants: what the panel shows first; whether the bootloader asks (Device asks, Diagnostics
-     does not -- Rico, 2026-10-17 and 2026-10-18); the information on other boards; and the bins in
-     Signal levels, item 9's one line.
+     Chosen (Rico, 2026-11-29): the calibration left to Signal levels' Bin map; the bootloader and
+     Erase EEPROM both ask first; what each button does in its tooltip, not beside it, for height;
+     the information first, the buttons in one row under it; the Vial or VIA and USB information on
+     every board, the Leyden Jar's beside them on its boards. Every choice made.
 
-     Values: the F77's Vial and USB lines are those of diagnostics-section.html; its three bins are
-     made up (Model F); the B104's one bin is from its controller (2026-10-17), threshold derived. -->
+     Values: the F77's bins as Rico's showed them in the Bin map (2026-11-29), its Vial and USB lines
+     those of diagnostics-section.html; the B104's one bin from its controller (2026-10-17),
+     threshold derived. First draft 2026-11-29, brought up to date after the Bin map the same day. -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -74,8 +76,9 @@ svg.board{display:block;margin:0 auto}
 .summary .right{margin-left:auto;display:flex;gap:8px}
 .follow{padding:4px 12px;display:flex;gap:14px;align-items:baseline;flex-wrap:wrap}
 .follow .big{font-size:22px;font-weight:700}
-.calib{padding:2px 12px;color:var(--muted)}
-.calib b{color:var(--text);font-weight:400}
+table.bins{border-collapse:collapse;margin:4px 12px 10px}
+table.bins th{color:var(--muted);font-weight:400;text-align:left;padding:3px 14px 3px 0;border-bottom:1px solid var(--border)}
+table.bins td{padding:3px 14px 3px 0;border-bottom:1px solid var(--border)}
 .listph{margin:6px 12px 0;height:70px;border:1px dashed var(--border);border-radius:6px;display:flex;align-items:center;justify-content:center;color:var(--muted)}
 .shade{position:absolute;inset:0;background:var(--shade);display:flex;align-items:center;justify-content:center;z-index:6}
 .dialog{width:470px;max-width:92%;border:1px solid var(--border);border-radius:8px;background:var(--window);box-shadow:0 8px 30px rgba(0,0,0,.3)}
@@ -94,15 +97,15 @@ svg.board{display:block;margin:0 auto}
 <script>
 "use strict";
 const BOARDS = {
-  'F77, locked': { name: 'F77 Model F Keyboard', proto: 'Vial 6', vial: true, secure: true, locked: true, lj: true, macros: 64,
-    beam: false, th: [402, 411, 420], rest: [392, 401, 410] },
-  'F77, unlocked': { name: 'F77 Model F Keyboard', proto: 'Vial 6', vial: true, secure: true, locked: false, lj: true, macros: 64,
-    beam: false, th: [402, 411, 420], rest: [392, 401, 410] },
+  'F77, locked': { name: 'leyden_jar/F77', proto: 'Vial 6', vial: true, secure: true, locked: true, lj: true, macros: 64,
+    beam: false, th: [384, 393, 396], rest: [374, 383, 386] },
+  'F77, unlocked': { name: 'leyden_jar/F77', proto: 'Vial 6', vial: true, secure: true, locked: false, lj: true, macros: 64,
+    beam: false, th: [384, 393, 396], rest: [374, 383, 386] },
   'B104 (insecure)': { name: 'Model F Labs B104', proto: 'Vial 6', vial: true, secure: false, lj: true, macros: 64,
     beam: true, th: [346], rest: [376] },
   'Phoenix (VIA, no Leyden Jar)': { name: 'Phoenix Project No 1', proto: 'VIA 12', vial: false, lj: false, macros: 16 },
 };
-const state = { board: 'F77, locked', step: 'Device', first: 'Actions first', boot: 'Asks first', others: 'As today', bins: 'One line', theme: 'Light' };
+const state = { board: 'F77, locked', step: 'Device', theme: 'Light' };
 const STEPS = ['Device', 'Ask: bootloader', 'Ask: erase', 'Diagnostics'];
 const b = () => BOARDS[state.board];
 
@@ -133,7 +136,7 @@ function boardSvg() {
 
 function menubarHtml() {
   const lock = b().vial && b().secure ? `<span class="muted">${b().locked ? 'Locked' : 'Unlocked'}</span>` : '';
-  return `<div class="menubar"><span class="board">${b().name} ▾</span><span class="muted">${b().proto}</span><span class="muted">Layout: US</span>${lock}<span class="right">Settings</span></div>`;
+  return `<div class="menubar"><span class="board">${b().name} ▾</span><span class="muted">${b().proto}</span><span class="muted">Layout: US International</span>${lock}<span class="right">Settings</span></div>`;
 }
 
 function columnHtml() {
@@ -153,51 +156,47 @@ function calibration(sep) {
 function infoHtml() {
   const lj = b().lj, cols = [];
   if (lj) cols.push(`<div><h4>Leyden Jar</h4>${facts([['Protocol', '0.9.1'], ['Switches', b().beam ? 'Beam Spring' : 'Model F'], ['Wiring', "the Leyden Jar's own"],
-    ['QMK matrix', b().beam ? '8 rows x 18 columns' : '8 rows x 16 columns'], ['Controller', b().beam ? '8 rows x 18 columns' : '8 rows x 16 columns'], ['Calibration', calibration('<br>')]])}</div>`);
+    ['QMK matrix', b().beam ? '8 rows x 18 columns' : '8 rows x 16 columns'], ['Controller', b().beam ? '8 rows x 18 columns' : '8 rows x 16 columns']])}</div>`);
   if (b().vial) cols.push(`<div><h4>Vial</h4>${facts([['Keyboard UID', 'B92DC7607307B9E5'], ['VIA protocol', '9'], ['Definition', '704 bytes, from the board']])}</div>`);
   else cols.push(`<div><h4>VIA</h4>${facts([['Definition', 'VIA registry, phoenix.json']])}</div>`);
   cols.push(`<div><h4>USB</h4>${facts([['Vendor : product', lj ? '1209 : 4704' : '4D4D : 0001'], ['Manufacturer', lj ? 'MODEL F LABS LLC' : 'Phoenix'], ['Release', '1.00'], ['Interface', 'usage page FF60, usage 61']])}</div>`);
-  return `<div class="cols${lj ? '' : ' new'}" style="${lj ? '' : 'grid-template-columns:1fr 1fr'}">${cols.join('')}</div>`;
+  return `<div class="cols${lj ? '' : ' new'}" style="${lj ? '' : 'grid-template-columns:1fr 1fr'}">${cols.join('')}</div>`;   // dashed: new on a board without a Leyden Jar
 }
 
+// What each button does is its tooltip, not words beside it (Rico, 2026-11-29: height).
+const TIPS = {
+  boot: 'Restarts the keyboard in its bootloader, to flash a new firmware: it leaves Nazg and shows as a drive.',
+  keymap: "Puts every layer's keys and knobs back as the firmware was built.",
+  macros: n => `Empties all ${n} macros: keys that play one stay, and play nothing.`,
+  erase: "Puts everything the keyboard keeps -- layers, macros, tap dances, combos, overrides, settings -- back to the firmware's own. The keyboard restarts.",
+};
 function actionsHtml() {
   const board = b(), lj = board.lj;
-  let boot;
-  if (lj)
-    boot = `<button>Enter bootloader${state.boot === 'Asks first' ? '...' : ''}</button><span class="muted">to flash a new firmware: the board leaves Nazg and shows as a drive${board.locked ? ' -- the Leyden Jar does it locked too' : ''}</span>`;
-  else
-    boot = `<span class="muted">VIA's firmware has no bootloader command: press the lit keys as the board shows, in turn -- the last holds QK_BOOT on layer 1.</span>`;
-  let html = `<div class="lines"><div>Firmware</div><div class="ctl${lj ? ' new' : ''}">${boot}</div>`
-    + `<div>Keymap</div><div class="ctl"><button>Reset keymap...</button><span class="muted">every layer's keys and knobs, as the firmware was built</span></div>`
-    + `<div>Macros</div><div class="ctl"><button>Empty macros...</button><span class="muted">all ${board.macros}</span></div>`;
-  if (lj) html += `<div>EEPROM</div><div class="ctl new"><button class="redtext">Erase EEPROM...</button><span class="muted">everything the board keeps -- layers, macros, tap dances, combos, overrides, settings -- back to the firmware's own; it restarts</span></div>`;
-  return html + `</div>`;
+  const btn = (label, tip, cls) => `<button${cls ? ` class="${cls}"` : ''} title="${tip.replace(/"/g, '&quot;')}">${label}</button>`;
+  const boot = lj ? btn('Enter bootloader...', TIPS.boot) : null;
+  const keymap = btn('Reset keymap...', TIPS.keymap), macros = btn('Empty macros...', TIPS.macros(board.macros));
+  const erase = lj ? btn('Erase EEPROM...', TIPS.erase, 'redtext') : null;
+  // A board without the command keeps its sentence: no button for it to be the tooltip of.
+  const how = `<span class="muted">VIA's firmware has no bootloader command: press the lit keys as the board shows, in turn -- the last holds QK_BOOT on layer 1.</span>`;
+  // In one row, no line names (Rico, 2026-11-29): the least height.
+  return `<div class="lines" style="grid-template-columns:1fr"><div class="ctl new">${[boot, keymap, macros, erase].filter(Boolean).join('')}</div>${lj ? '' : `<div>${how}</div>`}</div>`;
 }
 
 function devicePanel() {
   const board = b();
   const head = `<div class="head"><b>${board.name}</b><span class="muted">${board.proto}, keycodes 0.0.7</span></div>`;
-  const showInfo = board.lj || state.others === 'With information';
-  if (!showInfo) return `<div class="panel">${head}${actionsHtml()}</div>`;
-  if (state.first === 'Information folded')
-    return `<div class="panel">${head}${actionsHtml()}<div class="sepline"></div><div class="folded">▸ Information <span class="muted">-- controller, ${board.vial ? 'Vial' : 'VIA'}, USB</span></div></div>`;
-  const parts = state.first === 'Actions first' ? [actionsHtml(), infoHtml()] : [infoHtml(), actionsHtml()];
-  return `<div class="panel">${head}${parts[0]}<div class="sepline"></div>${parts[1]}</div>`;
+  // The information first, on every board; the actions under it (Rico, 2026-11-29).
+  return `<div class="panel">${head}${infoHtml()}<div class="sepline"></div>${actionsHtml()}</div>`;
 }
 
 function diagnosticsMain() {
-  const board = b(), multi = board.th.length > 1;
-  const strip = `<div class="strip"><span class="tab on">Signal levels</span><span class="tab">Key presses</span><span class="tab gone">Device</span></div>`;
-  let calibLine = '';
-  if (state.bins === 'One line')
-    calibLine = `<div class="calib new">${board.beam ? 'Beam Spring' : 'Model F'} -- ${calibration(' · ')}</div>`;
-  const followBins = state.bins === 'In the following line' && multi
-    ? `<span class="muted new">other bins: ${board.th.map((t, i) => i === 0 ? null : `${i}: ${t} / ${board.rest[i]}`).filter(Boolean).join(' · ')}</span>` : '';
-  const panel = `<div class="panel"><div class="summary"><span><span class="box"></span>62 good</span><span><span class="box" style="border-color:var(--warn);background:var(--chgface)"></span>3 at risk</span>`
-    + `<span><span class="box" style="border-color:var(--err)"></span>0 failing</span><span class="muted">10 to press</span><span class="right"><button>Save report...</button><button>Clear</button></span></div>`
-    + calibLine
-    + `<div class="follow"><span class="big">D</span><span>now ${board.rest[0] + 3} · highest ${board.th[0] + 51} · lowest ${board.rest[0] - 1}</span><span class="muted">threshold ${board.th[0]}${multi ? ', bin 0' : ''}</span>${followBins}</div>`
-    + `<div class="listph">the keys to look at, as bars -- as built</div></div>`;
+  const board = b();
+  const strip = `<div class="strip"><span class="muted" style="margin-right:6px">Diagnostics</span><span class="tab on">Signal levels</span><span class="tab">Key presses</span><span class="tab gone">Device</span></div>`;
+  const rows = board.th.map((t, i) => `<tr><td>${board.th.length > 1 ? i : 'one bin'}</td><td>${t}</td><td>${board.rest[i]}</td><td class="muted">...</td></tr>`).join('');
+  const panel = `<div class="panel"><div class="summary"><span>Signal levels as built</span><span class="right"><button>Save report...</button><button>Clear</button></span></div>`
+    + `<div class="follow"><span class="tab" style="padding:2px 8px;border:1px solid var(--border);border-radius:5px">Keys</span><span class="tab" style="padding:2px 8px;border:1px solid var(--border);border-radius:5px">Whole board</span>`
+    + `<span style="padding:2px 8px;border-radius:5px;background:var(--accent);color:var(--accent-text)">Bin map</span><span class="muted">the controller's calibration, one row per bin</span></div>`
+    + `<table class="bins"><tr><th>bin</th><th>threshold</th><th>at rest</th><th></th></tr>${rows}</table></div>`;
   return strip + boardSvg() + panel;
 }
 
@@ -223,18 +222,11 @@ function frameHtml() {
 const CONTROLS = [
   ['Step', 'step', STEPS],
   ['Board', 'board', Object.keys(BOARDS)],
-  ['Device shows', 'first', ['Actions first', 'Information first', 'Information folded']],
-  ['Bootloader', 'boot', ['Asks first', 'At once']],
-  ['Other boards', 'others', ['As today', 'With information']],
-  ['Bins in Signal levels', 'bins', ['None', 'One line', 'In the following line']],
   ['Theme', 'theme', ['Light', 'Dark']],
 ];
 function disabled(key, v) {
   const lj = b().lj;
   if (key === 'step' && !lj && (v === 'Diagnostics' || v === 'Ask: erase' || v === 'Ask: bootloader')) return true;
-  if (key === 'step' && v === 'Ask: bootloader' && state.boot === 'At once') return true;
-  if (key === 'others' && lj) return true;
-  if (key === 'bins' && v === 'In the following line' && lj && b().th.length < 2) return true;
   return false;
 }
 function render() {
@@ -262,21 +254,21 @@ found the first nearly empty. Here <b>Tools > Device holds it all</b>, and Diagn
 an insecure build (the B104) and on a locked one (the F77 locked, seen 2026-10-18), so the button is never greyed and the lit
 QK_BOOT keys never show there -- item 28's case gone on his board. A secure Vial board unlocked could use VIA's command instead;
 nothing would differ for the user.</p>
-<p><b>Asks first or at once.</b> Diagnostics enters at once, as the Leyden Jar tool (Rico, 2026-10-17); Device asks, as every one
-of its actions (2026-10-18). One page, one rule: <i>Asks first</i> keeps Device's; <i>At once</i> keeps the tool's. Erase asks
-either way.</p>
+<p><b>Every action asks first</b> (Rico, 2026-11-29): the bootloader too, as Device's actions do -- Diagnostics entered it at once,
+as the Leyden Jar tool (2026-10-17). <i>Step: Ask: bootloader</i>, <i>Ask: erase</i>.</p>
+<p><b>No words beside the buttons</b> (Rico, 2026-11-29): what each does is its tooltip -- hover one -- and the buttons go
+<b>in one row</b>, the line names gone, for the least height. A board without a bootloader command keeps its sentence under them:
+there is no button to carry it.</p>
 <p><b>Erase EEPROM</b> last, its text red, after the two resets it includes. It restarts the board: the list says so, as now.</p>
-<p><b>The information.</b> <i>Actions first</i>: the page opens on what is done, the facts below. <i>Information first</i>: as
-Diagnostics' Device page. <i>Information folded</i>: one line, opened when wanted. The Vial column drops its protocol, already in
-the header (Vial 6). Read when the section is shown -- the controller's information and Vial's UID, a few round trips -- with key
+<p><b>The information first</b> (Rico, 2026-11-29), as Diagnostics' Device page had it, the actions under it. The Vial column drops
+its protocol, already in the header (Vial 6). Read when the section is shown -- the controller's information and Vial's UID, a few round trips -- with key
 output left on: nothing on this page reads keys.</p>
-<p><b>Other boards.</b> <i>As today</i>: the three lines. <i>With information</i>: the Vial or VIA and USB columns on every board
--- VID:PID, the UID, which definition draws it (item 12 asked where the file comes from). Not asked by anyone; the cheaper
-choice is As today.</p>
-<p><b>The bins in Signal levels</b> (item 26's second half, item 9's one line): the controller's calibration, every bin side by
-side, while adjusting a key. <i>One line</i>: muted, under the verdicts. <i>In the following line</i>: the focused key's own bin is
-already there; the others after it (several bins only). <i>None</i>: as built -- each key's bin is under its name, its threshold
-in the tooltip. A Diagnostics page id saved as "device" opens Signal levels (item 24).</p>`;
+<p><b>Every board shows its information</b> (Rico, 2026-11-29): the Vial or VIA column and USB's -- VID:PID, the UID, which
+definition draws it (item 12 asked where the file comes from) -- the Leyden Jar's beside them on its boards. Try the Phoenix.</p>
+<p><b>The calibration in the Bin map only</b> (Rico, 2026-11-29): Diagnostics' Device page listed every bin's threshold and level
+at rest; Signal levels' Bin map shows them now (<i>Step: Diagnostics</i>), so Device's information leaves them out.</p>
+<p><b>Leaving Diagnostics' Device page</b>: a page saved as "device" in <code>settings.json</code> opens Signal levels, as any id a
+later build drops (item 24).</p>`;
 render();
 </script>
 </body>

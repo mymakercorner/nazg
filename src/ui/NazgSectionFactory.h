@@ -31,6 +31,7 @@ namespace nazg
         HidTransport&                            transport;
         std::string                              path;               // where the board was opened
         const DeviceIdentity&                    identity;           // its USB description
+        const std::string&                       definitionSource;   // where its definition came from
         Keyboard&                                keyboard;
         LegendSettings&                          legends;            // Macros may set the host layout
         const std::optional<vial::UnlockStatus>& lock;               // a Vial board's

@@ -17,8 +17,10 @@
 //     Levels button that switched them is gone (Rico, 2026-11-17; tester-feedback.md, 25). All of it
 //     without Advanced tools: Diagnostics is an expert's section itself (Rico, 2026-10-17);
 //   - Key presses: the keys down now, and every key seen since the mode opened, counted -- on the
-//     board, QMK's matrix or the controller's, the choice on the panel's first line;
-//   - Device: the controller's, Vial's and USB's information, Enter bootloader, Erase EEPROM.
+//     board, QMK's matrix or the controller's, the choice on the panel's first line.
+//
+// The controller's information, Enter bootloader and Erase EEPROM, a third mode until 2026-11-29, are
+// the Device section's (ui/NazgDeviceSection.h; Rico, tester-feedback.md, 26).
 //
 // Key output is off for as long as the section shows, every mode: the keys pressed while testing
 // send nothing to the computer. The firmware keeps it in RAM; on again is the channel's farewell
@@ -32,7 +34,7 @@
 // round trip. Polling holds nothing back (Section::IsPolling()): leaving stops it.
 //
 // A controller wired to no matrix -- every threshold at the firmware's sentinel -- is said in one
-// sentence in both monitors, the board plain; Device stays as it is.
+// sentence in both monitors, the board plain.
 //
 // ImGui only, no SDL: compiled into the application, not into nazg_core.
 
@@ -46,7 +48,6 @@
 #include "imgui.h"
 
 #include "adapters/leydenjar/NazgLeydenJarProtocol.h"
-#include "adapters/vial/NazgVialProtocol.h"
 #include "async/NazgTask.h"
 #include "library/NazgDefinitionChoice.h"
 #include "model/NazgKeyHealth.h"
@@ -94,9 +95,6 @@ namespace nazg
         // Stops polling once the reading in flight is back, and closes the board: key output on.
         void WhileHidden() override;
 
-        // Sent to its bootloader, or erased and restarting.
-        [[nodiscard]] std::string BoardLeft() const override { return m_Link == Link::Gone ? m_Message : std::string(); }
-
         // Save report...: Signal levels as one HTML file (report/NazgDiagnosticsReport.h).
         [[nodiscard]] std::optional<FileToSave> TakeFileToSave() override { return std::exchange(m_FileToSave, std::nullopt); }
 
@@ -106,7 +104,6 @@ namespace nazg
         {
             SignalLevels,
             KeyPresses,
-            Device,
         };
 
         // What the board region draws: the definition's keys, or a plain grid of a matrix.
@@ -123,7 +120,6 @@ namespace nazg
             Opening,   // opened, the controller's information read, key output turned off
             Open,
             Failed,    // m_Message says why; the board is closed
-            Gone,      // sent to its bootloader or erased: it is leaving
         };
 
         // One key of the board, as the monitors see it: its matrix cell and the controller's
@@ -155,7 +151,6 @@ namespace nazg
             BinMap,
         };
 
-        [[nodiscard]] bool IsPollingMode() const noexcept { return m_Mode != Mode::Device; }
         [[nodiscard]] bool IsRequesting() const;
         [[nodiscard]] bool IsUnconnected() const;
 
@@ -174,7 +169,6 @@ namespace nazg
         // The section's work on the board.
         Task<void> Open();
         Task<void> Poll();
-        Task<void> Leave(bool erase);
         void       Fail(std::string message);
         void       Close();
 
@@ -199,8 +193,6 @@ namespace nazg
         void DrawKeyLevels();
         void DrawFollowLine();
         void ClickKey(size_t key);
-        void DrawDevicePanel();
-        void DrawEraseQuestion();
 
         [[nodiscard]] std::vector<ListRow> ListRows() const;
         [[nodiscard]] std::string          TooltipOf(size_t key) const;
@@ -246,12 +238,9 @@ namespace nazg
         std::optional<HidDeviceChannel> m_Channel;
         Task<void>                      m_Request;
         bool                            m_StopPolling = false;
-        bool                            m_Leaving     = false;   // the bootloader or the erase, being sent
 
         // What the controller and Vial said of themselves.
         leydenjar::ControllerInfo     m_Info;
-        std::optional<vial::Identity> m_Vial;
-        uint32_t                      m_DefinitionSize = 0;
         LevelScale                    m_Scale;
 
         std::vector<Key>     m_Keys;
@@ -280,7 +269,6 @@ namespace nazg
         bool                      m_HoveringNotPressed = false;  // on its "not pressed" count: only those keys
         std::optional<KeyVerdict> m_Filter;
         ListTab                   m_Tab = ListTab::Keys;
-        bool                      m_EraseAsked = false;
 
         // The board region's keys, by index into the description: which of m_Keys each is.
         std::vector<std::optional<size_t>> m_BoardKeys;

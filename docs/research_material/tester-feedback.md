@@ -621,7 +621,7 @@ agreed with Rico** unless the table says so.*
 | 23 | Fixed: Windows 10, two monitors, the space key, QMK matrix / Controller, the wiring flash, the legend | Confirmed | Items 1, 2, 4, 5, 7 and 3's legend proven on his machines | n/a |
 | 24 | Diagnostics should open on Signal levels with the numbers on | Design | Third time asked; against Rico's choice (2026-11-07); remembering answers it, as in 17 | 2026-11-17, both (Rico) |
 | 25 | Remove the Key presses and Device pages, the Levels button: one control per function | Design | Right about Key presses: Signal levels now does most of what it did | Levels removed 2026-11-17 (Rico); Key presses open |
-| 26 | Device in one place, the bins always in sight | Design | Two Device pages is the real fault; merge them | the bins: Bin map built 2026-11-29, seen working on Rico's F77; Device in one place open |
+| 26 | Device in one place, the bins always in sight | Design | Two Device pages is the real fault; merge them | the bins: Bin map built 2026-11-29, seen working on Rico's F77; Device in one place built the same day, seen working (Rico) |
 | 27 | "press twice" covers a key's numbers | Bug, small | True: the tag sits where the numbers are | 2026-11-17, from a mockup |
 | 28 | Device: the R key always lit | Misread | It holds `QK_BOOT`; nothing on the key says so | 2026-11-17, the combination animated |
 | 29 | The window always opens on the leftmost screen | Bug | Its place is remembered, but not while maximized: likely cause | 2026-11-17, untested (one screen here) |
@@ -733,9 +733,18 @@ F77, the whole board dashed before a first press: "ugly" (Rico). It stays plain,
 only in a window 1560 points wide or more (a 1920 display at 100 %), so it takes the panel's width and
 a key's last presses are set aside while it shows -- unlike Keys and Whole board; the followed key's
 line stays above it. **Built** the same day (ui-design.md, "Signal levels, fifth round"): builds, 56 tests
-pass; **seen working on Rico's F77** the same day, after a round of presses, bin 0 greyed. The rest waits for Rico; Device in one place (the first half of
-this item) too, its draft mockup [ui-design/device-in-one-place.html](ui-design/device-in-one-place.html)
-not yet reviewed.
+pass; **seen working on Rico's F77** the same day, after a round of presses, bin 0 greyed. 
+
+**Device in one place, mockup** (2026-11-29): [ui-design/device-in-one-place.html](ui-design/device-in-one-place.html)
+-- Tools > Device holding it all on a Leyden Jar board (the bootloader through the Leyden Jar's own
+command, locked or insecure; Reset keymap, Empty macros, Erase EEPROM last; the controller's, Vial's and
+USB's information), Diagnostics' strip losing Device. **Chosen by Rico**: the calibration left to the
+Bin map; the bootloader and Erase EEPROM both **ask first** (Diagnostics entered the bootloader at
+once); **no words beside the buttons** -- what each does in its tooltip, for height; **the information
+first**, the buttons **in one row** under it, no line names; **every board shows its information** --
+the Vial or VIA column and USB's, the Leyden Jar's beside them on its boards. **Built** the same day
+(ui-design.md, "The Device section", "Device in one place"): builds, 56 tests pass; **seen working by Rico** the same
+day.
 
 ## 27. "press twice" covers the numbers
 

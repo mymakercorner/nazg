@@ -32,11 +32,13 @@ namespace nazg
         // inside (ui-design.md, "Plugins", "Room": the panel keeps one height).
         constexpr float c_ListMinHeight = 150.0f;
 
-        // In Mode's order, the strip's.
-        const char* const c_ModeNames[] = { "Signal levels", "Key presses", "Device" };
+        // In Mode's order, the strip's. Device went to the Device section (Rico, 2026-11-29;
+        // tester-feedback.md, 26).
+        const char* const c_ModeNames[] = { "Signal levels", "Key presses" };
 
-        // The modes as settings.json keeps them; an id not among them is Signal levels.
-        const char* const c_ModeIds[] = { "signalLevels", "keyPresses", "device" };
+        // The modes as settings.json keeps them; an id not among them is Signal levels -- "device",
+        // kept by a build before 0.1.0-test.9, too.
+        const char* const c_ModeIds[] = { "signalLevels", "keyPresses" };
 
         // The mockups' sizes are at a 13 px font: everything drawn scales with the interface's.
         float Unit()
@@ -283,16 +285,15 @@ namespace nazg
     {
         Strip strip;
         strip.label   = "Diagnostics";
-        strip.entries = { c_ModeNames[0], c_ModeNames[1], c_ModeNames[2] };
+        strip.entries = { c_ModeNames[0], c_ModeNames[1] };
         strip.chosen  = static_cast<size_t>(m_Mode);
         return strip;
     }
 
     void DiagnosticsSection::OnStripChosen(size_t entry)
     {
-        m_Mode       = static_cast<Mode>(std::min<size_t>(entry, 2));
-        m_Page       = c_ModeIds[static_cast<size_t>(m_Mode)];
-        m_EraseAsked = false;
+        m_Mode = static_cast<Mode>(std::min<size_t>(entry, 1));
+        m_Page = c_ModeIds[static_cast<size_t>(m_Mode)];
 
         // Chosen again after a failure: tried again.
         if (m_Link == Link::Failed)
@@ -313,7 +314,7 @@ namespace nazg
 
     bool DiagnosticsSection::IsPolling() const
     {
-        return IsRequesting() && !m_Leaving;
+        return IsRequesting();
     }
 
     bool DiagnosticsSection::IsUnconnected() const
@@ -324,7 +325,6 @@ namespace nazg
     void DiagnosticsSection::WhileHidden()
     {
         m_HiddenThisFrame = true;
-        m_EraseAsked      = false;
 
         if (m_Link == Link::Failed)
             m_Link = Link::Closed;   // tried again when shown
@@ -366,12 +366,6 @@ namespace nazg
             if (m_Info.thresholds.empty())
             {
                 m_Info = co_await leydenjar::ReadControllerInfo(protocol);
-                if (m_Keyboard.report.isVial)
-                {
-                    vial::Protocol vial(*m_Channel);
-                    m_Vial           = co_await vial.Detect();
-                    m_DefinitionSize = co_await vial.GetDefinitionSize();
-                }
 
                 const leydenjar::Details& details = m_Info.details;
                 const bool beamSpring = details.technology == leydenjar::SwitchTechnology::BeamSpring;
@@ -417,7 +411,7 @@ namespace nazg
             leydenjar::Protocol       protocol(*m_Channel);
             const leydenjar::Details& details = m_Info.details;
 
-            while (!m_StopPolling && IsPollingMode())
+            while (!m_StopPolling)
             {
                 if (m_Mode == Mode::SignalLevels)
                     AddLevels(co_await protocol.ReadLevels(details.controllerColumns, details.controllerRows));
@@ -435,31 +429,6 @@ namespace nazg
 
         if (m_StopPolling)
             Close();
-    }
-
-    // Not answered: the board leaves. Hotplug sees it go, and the list says so.
-    Task<void> DiagnosticsSection::Leave(bool erase)
-    {
-        m_Leaving = true;
-        try
-        {
-            leydenjar::Protocol protocol(*m_Channel);
-            if (erase)
-                co_await protocol.EraseEeprom();
-            else
-                co_await protocol.EnterBootloader();
-
-            m_Link    = Link::Gone;
-            m_Message = erase ? "The " + m_Keyboard.Name() + " was erased and is restarting -- it comes back in the list."
-                              : "The " + m_Keyboard.Name() + " left for its bootloader -- it shows as a drive, RPI-RP2. "
-                                "Flash it, and it comes back in the list.";
-        }
-        catch (const std::exception& failure)
-        {
-            Fail(std::string(erase ? "The EEPROM could not be erased: " : "The bootloader could not be entered: ") +
-                 failure.what());
-        }
-        m_Leaving = false;
     }
 
     // --- The readings -----------------------------------------------------------------------------
@@ -694,7 +663,7 @@ namespace nazg
                 m_StopPolling = false;
                 m_Request     = Open();
             }
-            else if (m_Link == Link::Open && !IsRequesting() && IsPollingMode() && !IsUnconnected())
+            else if (m_Link == Link::Open && !IsRequesting() && !IsUnconnected())
             {
                 m_StopPolling = false;
                 m_Request     = Poll();
@@ -712,9 +681,9 @@ namespace nazg
              m_JudgedMargins != m_SafeMargins))
             Judge();
 
-        // Device draws the board, as the tool does; Signal levels has the board and the controller.
+        // Signal levels has the board and the controller; Key presses QMK's matrix too.
         View view = m_View;
-        if (m_Mode == Mode::Device || (m_Mode == Mode::SignalLevels && view == View::QmkMatrix))
+        if (m_Mode == Mode::SignalLevels && view == View::QmkMatrix)
             view = View::Board;
 
         if (view == View::Board)
@@ -728,7 +697,7 @@ namespace nazg
             DescribeGrid(board, view == View::Controller);
         }
 
-        if (m_Mode == Mode::Device || m_Link == Link::Gone || IsUnconnected())
+        if (IsUnconnected())
             return;
         if (m_Mode == Mode::KeyPresses)
             DescribeKeyPresses(board);
@@ -950,7 +919,7 @@ namespace nazg
 
     void DiagnosticsSection::OnBoardEvents(const BoardDescription& board, const BoardEvents& events)
     {
-        if (m_Mode == Mode::Device || m_Link == Link::Gone || !events.hoveredKey || *events.hoveredKey >= m_BoardKeys.size())
+        if (!events.hoveredKey || *events.hoveredKey >= m_BoardKeys.size())
             return;
 
         const std::optional<size_t> key = m_BoardKeys[*events.hoveredKey];
@@ -1008,11 +977,7 @@ namespace nazg
     {
         ImGui::PushTextWrapPos(0.0f);
 
-        if (m_Link == Link::Gone)
-        {
-            ImGui::TextUnformatted(m_Message.c_str());
-        }
-        else if (m_Link == Link::Failed)
+        if (m_Link == Link::Failed)
         {
             ColouredText(PanelColour::Warning, "%s", m_Message.c_str());
             ColouredText(PanelColour::Muted, "Choose a mode in the strip to try again.");
@@ -1027,7 +992,6 @@ namespace nazg
             {
             case Mode::KeyPresses:   DrawKeyPressesPanel(); break;
             case Mode::SignalLevels: DrawLevelsPanel(); break;
-            case Mode::Device:       DrawDevicePanel(); break;
             }
         }
 
@@ -2386,176 +2350,5 @@ namespace nazg
         const ImVec2 cursor    = ImGui::GetCursorScreenPos();
         drawList->AddText(ImVec2(X(0) - ImGui::CalcTextSize(threshold).x / 2, cursor.y), warning, threshold);
         ImGui::Dummy(ImVec2(width, lineH));
-    }
-
-    // --- Device -----------------------------------------------------------------------------------
-
-    void DiagnosticsSection::DrawDevicePanel()
-    {
-        ImGui::TextUnformatted("Leyden Jar controller");
-        ImGui::SameLine();
-        ColouredText(PanelColour::Muted, "its firmware's own commands, beside Vial's");
-        ImGui::Separator();
-        DrawKeyOutputLine();
-        ImGui::Separator();
-
-        const leydenjar::ControllerInfo& info    = m_Info;
-        const leydenjar::Details&        details = info.details;
-        char                             text[160];
-
-        const auto line = [&text](const char* name, const std::string& value)
-        {
-            ImGui::TableNextRow();
-            ImGui::TableNextColumn();
-            ColouredText(PanelColour::Muted, "%s", name);
-            ImGui::TableNextColumn();
-            ImGui::TextUnformatted(value.c_str());
-            (void)text;
-        };
-
-        // Unwrapped: in a column sized to fit, wrapping would fit it to one character.
-        ImGui::PushTextWrapPos(-1.0f);
-        if (ImGui::BeginTable("device", 3, ImGuiTableFlags_BordersInnerV))
-        {
-            ImGui::TableNextColumn();
-            ImGui::TextUnformatted("Leyden Jar");
-            if (ImGui::BeginTable("controller", 2, ImGuiTableFlags_SizingFixedFit))
-            {
-                std::snprintf(text, sizeof(text), "%u.%u.%u", info.version.major, info.version.mid, info.version.minor);
-                line("Protocol", text);
-                line("Switches", details.technology == leydenjar::SwitchTechnology::BeamSpring ? "Beam Spring" : "Model F");
-                const char* wiring = info.mapping.wiring == static_cast<uint8_t>(leydenjar::MatrixWiring::LeydenJar) ? "the Leyden Jar's own"
-                                     : info.mapping.wiring == static_cast<uint8_t>(leydenjar::MatrixWiring::XWhatsit) ? "an xwhatsit's"
-                                     : info.mapping.wiring == static_cast<uint8_t>(leydenjar::MatrixWiring::Wcass)    ? "a Wcass's"
-                                                                                                                      : "unknown";
-                line("Wiring", wiring);
-                std::snprintf(text, sizeof(text), "%u rows x %u columns", details.logicalRows, details.logicalColumns);
-                line("QMK matrix", text);
-                std::snprintf(text, sizeof(text), "%u rows x %u columns", details.controllerRows, details.controllerColumns);
-                line("Controller", text);
-                if (info.version >= leydenjar::c_SplitVersion)
-                    line("Half", info.isLeftHalf ? "left" : "right");
-
-                std::string calibration;
-                for (size_t bin = 0; bin < info.thresholds.size(); ++bin)
-                {
-                    if (!calibration.empty())
-                        calibration += "\n";
-                    if (info.thresholds.size() > 1)
-                        calibration += "bin " + std::to_string(bin) + ": ";
-                    calibration += "threshold " + std::to_string(info.thresholds[bin]);
-                    if (bin < info.referenceLevels.size())
-                        calibration += ", at rest " + std::to_string(info.referenceLevels[bin]);
-                }
-                line("Calibration", calibration);
-                ImGui::EndTable();
-            }
-
-            ImGui::TableNextColumn();
-            ImGui::TextUnformatted(m_Keyboard.report.isVial ? "Vial" : "VIA");
-            if (ImGui::BeginTable("vial", 2, ImGuiTableFlags_SizingFixedFit))
-            {
-                if (m_Keyboard.report.isVial)
-                {
-                    line("Protocol", std::to_string(m_Keyboard.report.vialProtocol));
-                    if (m_Vial)
-                    {
-                        std::snprintf(text, sizeof(text), "%016llX", static_cast<unsigned long long>(m_Vial->keyboardUid));
-                        line("Keyboard UID", text);
-                    }
-                }
-                line("VIA protocol", std::to_string(m_Keyboard.report.viaProtocol));
-                if (m_Keyboard.report.isVial)
-                    line("Definition", std::to_string(m_DefinitionSize) + " bytes, from the board");
-                ImGui::EndTable();
-            }
-
-            ImGui::TableNextColumn();
-            ImGui::TextUnformatted("USB");
-            if (ImGui::BeginTable("usb", 2, ImGuiTableFlags_SizingFixedFit))
-            {
-                std::snprintf(text, sizeof(text), "%04X : %04X", m_Identity.vendorId, m_Identity.productId);
-                line("Vendor : product", text);
-                line("Manufacturer", m_Identity.manufacturer);
-                std::snprintf(text, sizeof(text), "%X.%02X", m_Identity.release >> 8, m_Identity.release & 0xFF);
-                line("Release", text);
-                line("Interface", "usage page FF60, usage 61");
-                ImGui::EndTable();
-            }
-            ImGui::EndTable();
-        }
-        ImGui::PopTextWrapPos();
-
-        ImGui::Separator();
-        ImGui::TextUnformatted("Actions");
-
-        // Enter bootloader at once, as the tool; Erase EEPROM asks first (Rico, 2026-10-17).
-        const bool canAct = m_Link == Link::Open && !IsRequesting();
-        if (ImGui::BeginTable("actions", 2))
-        {
-            // The buttons as wide as they are, what they do wrapping in the rest.
-            ImGui::TableSetupColumn("action", ImGuiTableColumnFlags_WidthFixed);
-            ImGui::TableSetupColumn("what", ImGuiTableColumnFlags_WidthStretch);
-            ImGui::TableNextRow();
-            ImGui::TableNextColumn();
-            ImGui::BeginDisabled(!canAct);
-            if (ImGui::Button("Enter bootloader"))
-                m_Request = Leave(false);
-            ImGui::EndDisabled();
-            ImGui::TableNextColumn();
-            ImGui::AlignTextToFramePadding();
-            ColouredText(PanelColour::Muted, "to flash a new firmware: the board leaves Nazg and shows as a drive");
-
-            ImGui::TableNextRow();
-            ImGui::TableNextColumn();
-            ImGui::BeginDisabled(!canAct);
-            ImGui::PushStyleColor(ImGuiCol_Text, ColourOf(PanelColour::Error));
-            if (ImGui::Button("Erase EEPROM"))
-                m_EraseAsked = true;
-            ImGui::PopStyleColor();
-            ImGui::EndDisabled();
-            ImGui::TableNextColumn();
-            ImGui::AlignTextToFramePadding();
-            ColouredText(PanelColour::Muted, "every layer, macro, tap dance, combo, override and setting back to the "
-                                             "firmware's own -- the board restarts");
-            ImGui::EndTable();
-        }
-
-        DrawEraseQuestion();
-    }
-
-    // In a dialog, naming what is lost.
-    void DiagnosticsSection::DrawEraseQuestion()
-    {
-        const std::string title = "Erase the EEPROM of the " + m_Keyboard.Name() + "?###erase";
-        if (m_EraseAsked && !ImGui::IsPopupOpen(title.c_str()))
-            ImGui::OpenPopup(title.c_str());
-
-        ImGui::SetNextWindowSize(ImVec2(430 * Unit(), 0.0f));
-        if (!ImGui::BeginPopupModal(title.c_str(), nullptr, ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoSavedSettings))
-            return;
-
-        ImGui::TextWrapped("Every layer, macro, tap dance, combo, key override and QMK setting goes back to the "
-                           "firmware's own. It cannot be undone. The board restarts and comes back in the list.");
-        ImGui::Spacing();
-
-        const float width = ButtonWidth("Cancel") + ButtonWidth("Erase") + ImGui::GetStyle().ItemSpacing.x;
-        ImGui::SetCursorPosX(ImGui::GetCursorPosX() + std::max(0.0f, ImGui::GetContentRegionAvail().x - width));
-        if (ImGui::Button("Cancel") || !m_EraseAsked)
-        {
-            m_EraseAsked = false;
-            ImGui::CloseCurrentPopup();
-        }
-        ImGui::SameLine();
-        ImGui::PushStyleColor(ImGuiCol_Button, ColourOf(PanelColour::Error));
-        if (ImGui::Button("Erase"))
-        {
-            m_EraseAsked = false;
-            ImGui::CloseCurrentPopup();
-            if (m_Link == Link::Open && !IsRequesting())
-                m_Request = Leave(true);
-        }
-        ImGui::PopStyleColor();
-        ImGui::EndPopup();
     }
 }
