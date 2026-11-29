@@ -745,7 +745,7 @@ Diagnostics, Signal levels' **Bin map**.
 - **Erase EEPROM...**, on a Leyden Jar keyboard: every layer, macro, tap dance, combo, override and
   setting goes back to the firmware's own, and the keyboard restarts. It cannot be undone.
 
-![The Device section on a VIA board](user-manual/device.png)
+![The Device section on an F77, a Leyden Jar keyboard](user-manual/device.png)
 
 Each asks first. **To keep what the board holds, use Save to file... before.** Load from file...
 brings it back.

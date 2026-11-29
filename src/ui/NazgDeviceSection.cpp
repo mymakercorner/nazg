@@ -359,23 +359,34 @@ namespace nazg
 
             ImGui::TableNextColumn();
             ImGui::TextUnformatted(m_Keyboard.report.isVial ? "Vial" : "VIA");
-            if (ImGui::BeginTable("protocol", 2, ImGuiTableFlags_SizingFixedFit))
+            if (!m_Keyboard.report.isVial)
             {
-                if (m_Keyboard.report.isVial)
+                // Which file and which version, several lines and a path that can be long: wrapped in
+                // the column, which the other lines need not be.
+                if (ImGui::BeginTable("protocol", 2))
                 {
-                    if (m_Vial)
-                    {
-                        std::snprintf(text, sizeof(text), "%016llX", static_cast<unsigned long long>(m_Vial->keyboardUid));
-                        line("Keyboard UID", text);
-                    }
-                    line("VIA protocol", std::to_string(m_Keyboard.report.viaProtocol));
-                    if (m_Vial)
-                        line("Definition", std::to_string(m_DefinitionSize) + " bytes, from the board");
+                    ImGui::TableSetupColumn("name", ImGuiTableColumnFlags_WidthFixed);
+                    ImGui::TableSetupColumn("value", ImGuiTableColumnFlags_WidthStretch);
+                    ImGui::TableNextRow();
+                    ImGui::TableNextColumn();
+                    ColouredText(PanelColour::Muted, "Definition");
+                    ImGui::TableNextColumn();
+                    ImGui::PushTextWrapPos(0.0f);
+                    ImGui::TextUnformatted(m_DefinitionSource.c_str());   // tester-feedback.md, 12
+                    ImGui::PopTextWrapPos();
+                    ImGui::EndTable();
                 }
-                else
+            }
+            else if (ImGui::BeginTable("protocol", 2, ImGuiTableFlags_SizingFixedFit))
+            {
+                if (m_Vial)
                 {
-                    line("Definition", m_DefinitionSource);   // which file, which version (tester-feedback.md, 12)
+                    std::snprintf(text, sizeof(text), "%016llX", static_cast<unsigned long long>(m_Vial->keyboardUid));
+                    line("Keyboard UID", text);
                 }
+                line("VIA protocol", std::to_string(m_Keyboard.report.viaProtocol));
+                if (m_Vial)
+                    line("Definition", std::to_string(m_DefinitionSize) + " bytes, from the board");
                 ImGui::EndTable();
             }
 
