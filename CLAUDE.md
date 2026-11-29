@@ -120,7 +120,8 @@ exists, where, and how far it has been proven.
   - **Diagnostics** (Tools, every board answering the Leyden Jar's probe; `ui/NazgDiagnosticsSection.*`)
     -- Key presses (now and seen; the board, QMK's matrix or the controller's), Signal levels (the
     keys at risk judged by `model/NazgKeyHealth.*`: verdicts on the board, bars, the whole board as
-    dots, a key's last presses; the key pressed followed in large type; the threshold margins and
+    dots, the Bin map -- the calibration one row per bin, full width (2026-11-29, unseen on a board) -- a
+    key's last presses; the key pressed followed in large type; the threshold margins and
     the numbers under each key's name, always -- no Levels button since 2026-11-17 -- for everyone; opening as last
     left, kept in `settings.json`, at first on Signal levels, the Leyden Jar tool's view), Device (the controller's, Vial's and USB's
     information, Enter bootloader, Erase EEPROM). Key output off while it shows: on again is the

@@ -11,7 +11,7 @@
 // tester-feedback.md, 24; before, Key presses, first in the strip):
 //
 //   - Signal levels: which keys may not be recognised, now and then or at all -- the board coloured
-//     by verdict, the keys to look at as bars or the whole board as one dot per key, a key's last
+//     by verdict, the keys to look at as bars, the whole board as one dot per key or the controller's calibration one row per bin (the Bin map), a key's last
 //     presses side by side (model/NazgKeyHealth.h); the threshold margins the verdicts are judged by,
 //     and the tool's numbers on every key under its name -- max, now, min and the bin -- always: the
 //     Levels button that switched them is gone (Rico, 2026-11-17; tester-feedback.md, 25). All of it
@@ -147,10 +147,12 @@ namespace nazg
             std::optional<int>    column;
         };
 
+        // In the strip's order: Bin map last (Rico, 2026-11-29; tester-feedback.md, 26).
         enum class ListTab
         {
             Keys,
             WholeBoard,
+            BinMap,
         };
 
         [[nodiscard]] bool IsPollingMode() const noexcept { return m_Mode != Mode::Device; }
@@ -192,6 +194,8 @@ namespace nazg
         void DrawBarsHeader();
         void DrawBar(size_t key, ImVec2 at, float room);
         void DrawWholeBoard();
+        void DrawBinMap();
+        bool DrawKeyChip(size_t key, const char* id);   // clicked
         void DrawKeyLevels();
         void DrawFollowLine();
         void ClickKey(size_t key);
@@ -206,6 +210,7 @@ namespace nazg
         void                               DrawMovedBy(size_t key);
         [[nodiscard]] const KeyCoupling*   NamedCouplingOf(size_t key) const;
         [[nodiscard]] bool                 IsPressedNow(size_t key) const;
+        [[nodiscard]] bool                 IsNotPressed(size_t key) const;   // not pressed yet: the Bin map's count
 
         HidTransport&         m_Transport;
         std::string           m_Path;
@@ -271,6 +276,8 @@ namespace nazg
         std::vector<uint8_t>      m_WasPressed;         // parallel to m_Keys: pressed at the last look, for a new press
         std::optional<size_t>     m_HoveredKey;
         std::optional<int>        m_HoveredColumn;
+        std::optional<uint8_t>    m_HoveredBin;                  // the Bin map's row under the pointer: its keys lit
+        bool                      m_HoveringNotPressed = false;  // on its "not pressed" count: only those keys
         std::optional<KeyVerdict> m_Filter;
         ListTab                   m_Tab = ListTab::Keys;
         bool                      m_EraseAsked = false;

@@ -699,6 +699,35 @@ without the script it follows the system alone; printed, always light.
 column, as Signal levels' does, and the controller's connectors, as only Key presses' did ("F · row 2,
 column 2 · connectors R3 C2 · bin 2"); the report writes it under the key's name too.
 
+**Signal levels, fifth round: the Bin map** (Rico, 2026-11-29; tester-feedback.md, 26 -- "show the bin
+details at the same time as the signal levels"). Mockup: [ui-design/bin-map.html](ui-design/bin-map.html),
+levels simulated by the firmware's own binning (`common.c`: keys sorted by their level at rest at
+power-up, cut into equal bins, each threshold its median plus the activation offset, then each key to
+the nearest median). Built the same day:
+
+- **A third tab, Bin map**, after Keys and Whole board (`ListTab::BinMap`): a hover zone in the first
+  line was weighed first; a tab has room.
+- **A table, one row per bin**: bin, threshold, at rest (the median at power-up), keys, nearest at rest,
+  weakest press, at risk, failing, not pressed (`DrawBinMap()`). Strips on one level axis were tried:
+  too tall, and their dots were the Whole board's again. Each header says what it is under the pointer.
+- **A key in a cell is a small keycap** (`DrawKeyChip()`), so "2" reads as the key, not a number; the
+  margins in words -- "5 away", "22 past", "4 short", "touched, never past" -- orange under the
+  Threshold margin, red past or short. Its tooltip and click are the board's.
+- **A bin with no key greyed**, hovering it lighting nothing: seen on the F77 -- the firmware bins every
+  controller position, 128 for 75 keys, so the positions without a switch, resting lowest (374), fill
+  bin 0 (Rico, 2026-11-29).
+- **No colour per bin**: a row hovered lights its keys and dims the rest; its "not pressed" count
+  hovered, only those keys. A colour each, and one hue light to dark, read worse.
+- **The whole width**: the table needs some 740 points at 16 px, which 56 % of the panel gives only in
+  a window 1560 wide -- a 1920 display at 100 %; so a key's levels are set aside while it shows, unlike
+  Keys and Whole board. The followed key's line stays above it.
+- **Keys not pressed yet stay plain on the board**, told from a pressed key by the tick they lack.
+  Chosen dashed on the mockup, built, and taken out the same day once seen on the F77, the whole board
+  dashed before a first press: "ugly" (Rico).
+- **Dropped**: the drift since power-up (levels move as the PCB and the flippers age, over months, not
+  while a board is plugged in), keys resting at another bin's level (held at power-up, or adjusted
+  since), Recalibrate (the Reboot, `0x8A`), a threshold adjustable in RAM (`0x85`, set).
+
 **Open: how third-party plugins are delivered.**
 
 | | For | Against |

@@ -19,7 +19,7 @@ the same day; built since: items 1 to 8 (2026-11-07), as the table says.*
 | 6 | The Levels button is a second way to the same thing | Design | Right about the default, wrong about removing it | 2026-11-07, kept for the session |
 | 7 | QMK matrix and Controller show the same thing | Not a bug | Expected; nothing says why both exist | 2026-11-07, a line said, seen on Rico's F77 |
 | 8 | The key test counts any keyboard's keys | Limitation | True, not cheaply fixable, undocumented | 2026-11-07, in the manual |
-| 9 | The Device information always visible | Design | Mostly answered by 3; two questions back to him | asked |
+| 9 | The Device information always visible | Design | Mostly answered by 3; two questions back to him | asked; **declined** 2026-11-29 (Rico): does not fit the UI (26) |
 | 10 | Remove the key test; all Tools top-level; hide Diagnostics | Declined | See below | n/a |
 | 11 | Offer Nazg to the Vial people | Not a code question | Rico's alone | n/a |
 
@@ -621,7 +621,7 @@ agreed with Rico** unless the table says so.*
 | 23 | Fixed: Windows 10, two monitors, the space key, QMK matrix / Controller, the wiring flash, the legend | Confirmed | Items 1, 2, 4, 5, 7 and 3's legend proven on his machines | n/a |
 | 24 | Diagnostics should open on Signal levels with the numbers on | Design | Third time asked; against Rico's choice (2026-11-07); remembering answers it, as in 17 | 2026-11-17, both (Rico) |
 | 25 | Remove the Key presses and Device pages, the Levels button: one control per function | Design | Right about Key presses: Signal levels now does most of what it did | Levels removed 2026-11-17 (Rico); Key presses open |
-| 26 | Device in one place, the bins always in sight | Design | Two Device pages is the real fault; merge them | |
+| 26 | Device in one place, the bins always in sight | Design | Two Device pages is the real fault; merge them | the bins: Bin map built 2026-11-29, untried on a board; Device in one place open |
 | 27 | "press twice" covers a key's numbers | Bug, small | True: the tag sits where the numbers are | 2026-11-17, from a mockup |
 | 28 | Device: the R key always lit | Misread | It holds `QK_BOOT`; nothing on the key says so | 2026-11-17, the combination animated |
 | 29 | The window always opens on the leftmost screen | Bug | Its place is remembered, but not while maximized: likely cause | 2026-11-17, untested (one screen here) |
@@ -707,6 +707,35 @@ diagnostic utility") stays declined: the left column is the section list in ever
 
 Item 9's question to him -- is it the bootloader he wants at hand, or a way to **recalibrate** after
 adjusting (the Leyden Jar's Reboot, `0x8A`) -- is still unanswered; ask it again with this.
+
+**Second look** (Rico, 2026-11-29). Item 9, the Device information always on screen, **declined**: it
+does not fit the UI's design. For the bins, a hover zone was weighed first (a label in Signal levels'
+first line, its tooltip the calibration); Rico's idea instead: a **Bin map** button beside Keys and
+Whole board, room for as much as wanted. **Mockup**: [ui-design/bin-map.html](ui-design/bin-map.html)
+-- levels simulated by the firmware's own binning (`common.c`: keys sorted by resting level at
+power-up, cut into equal bins, threshold = median + offset, then each key to the nearest median).
+Each bin a strip on one shared, broken level axis (rest and threshold, then the presses past a
+break, pressed always right) and its numbers -- calibration, keys, keys not fitting their bin (resting
+nearer another bin's median: held at power-up, or adjusted since), worst margins, verdicts, not
+pressed yet -- each a toggle, Rico to keep what he wants; as strips or a table; in the list's place
+or full width; Recalibrate (`0x8A`) none, when a key does not fit, or always; a threshold adjustable in RAM (`0x85` set), shown to judge only. **Chosen**: no
+colour per bin -- the bin number on each key, a bin hovered lighting its keys (a colour each, and
+one hue light to dark, read worse). **No drift since power-up** (Rico): levels move as the PCB and the
+flippers age, over months, not while a board is plugged in -- the first draft's drift line and its
+Recalibrate "when drifting" are gone. **The table, not the strips** (Rico): the strips took too much
+height and their dots repeated the Whole board; one row per bin, a key named in a cell drawn as a
+small keycap ("2" read as a number), the margins said "25 away", "4 past", "5 short". **Dropped** (Rico): Recalibrate, the threshold
+adjustable, and the keys not fitting their bin. **Keys not pressed yet** (Rico): hovering a bin's
+"not pressed" count lights just those keys; on the board, such a key's outline
+dashed and muted until its first press was chosen on the mockup -- then **taken out** once seen on the
+F77, the whole board dashed before a first press: "ugly" (Rico). It stays plain, as before. **Full width**
+(Rico): the table needs some 740 points at 16 px; in the list's place, 56 % of the panel, it fits
+only in a window 1560 points wide or more (a 1920 display at 100 %), so it takes the panel's width and
+a key's last presses are set aside while it shows -- unlike Keys and Whole board; the followed key's
+line stays above it. **Built** the same day (ui-design.md, "Signal levels, fifth round"): builds, 56 tests
+pass; not yet seen on a board. The rest waits for Rico; Device in one place (the first half of
+this item) too, its draft mockup [ui-design/device-in-one-place.html](ui-design/device-in-one-place.html)
+not yet reviewed.
 
 ## 27. "press twice" covers the numbers
 

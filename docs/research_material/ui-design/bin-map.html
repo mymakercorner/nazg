@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- SPDX-FileCopyrightText: 2026 Rico <rico@mymakercorner.com> -->
+<!-- Mockup: a Bin map beside Keys and Whole board in Signal levels (tester-feedback.md, 26: "show the
+     bin details at the same time as the signal levels"; Rico, 2026-11-29: a third button, room for
+     as much as wanted).
+
+     How the firmware makes its bins (keyboards/leyden_jar/common.c in Rico's vial-qmk fork, read
+     2026-11-29): at power-up every key's resting level is measured; the keys are sorted by it and cut
+     into NB_CAL_BINS equal groups (keys in CUSTOM_CAL_BIN_KEYS keep a fixed bin -- the F122's two);
+     a bin's reference is its median resting level, its threshold the reference plus the activation
+     offset (+10 on the F77 and F104, +7 on the F122, -30 on the Beam Springs); then
+     leyden_jar_bin_optimize() moves each key to the bin whose reference is closest to its resting
+     level. F77: 3 bins; B104 and B122: 8; F122: 7. The wire gives each bin's threshold (0x85) and
+     reference (0x8F) and every key's bin (0x90) -- not which keys are custom. A threshold set over
+     the wire (0x85, set) lives in RAM until the next power-up; Reboot (0x8A) measures again.
+
+     Everything here is simulated with that algorithm: made-up resting levels and
+     presses. No drift while plugged in (Rico, 2026-11-29): levels move as the PCB and the flippers
+     age, over far longer than a session. The board is a stand-in of 60 keys, not the F77's layout. Every idea is a toggle, to
+     keep or drop. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bin map mockup</title>
+<style>
+:root{--window:#f3f3f5;--menubar:#e3e4e9;--text:#1d1e22;--muted:#6b6e78;--control:#ffffff;--border:#c8cad2;--accent:#3b82f6;--accent-text:#fff;--panel:#f8f8fa;--column:#ebecf0;--selected:rgba(59,130,246,.16);
+--plate:#d3d4d8;--key:#ffffff;--keyline:#b4b7c2;--ok:#15803d;--warn:#c2410c;--err:#dc2626;--chg:#2563eb;--chgface:#e3edfd;--risk:rgba(194,65,12,.13);--grid:#c8cad2}
+:root[data-theme="dark"]{--window:#0f0f11;--menubar:#24252b;--text:#ececf1;--muted:#80838f;--control:#20232b;--border:#3a3d48;--accent:#4296fa;--accent-text:#fff;--panel:#16171b;--column:#16171b;--selected:rgba(66,150,250,.22);
+--plate:#1c1d23;--key:#3a3c48;--keyline:#4b4e5c;--ok:#4ade80;--warn:#fb923c;--err:#f87171;--chg:#60a5fa;--chgface:#1b2a44;--risk:rgba(251,146,60,.16);--grid:#3a3d48}
+*{box-sizing:border-box}
+body{margin:0;background:var(--window);color:var(--text);font-family:Arimo,"Segoe UI",Helvetica,Arial,sans-serif;font-size:13px}
+.controls{display:flex;flex-wrap:wrap;gap:8px 22px;padding:10px 16px;border-bottom:1px solid var(--border);background:var(--panel)}
+.group{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+.group .name{color:var(--muted);margin-right:4px}
+button{font:inherit;padding:3px 10px;border-radius:6px;border:1px solid var(--border);background:var(--control);color:var(--text);cursor:pointer}
+button.on{background:var(--accent);border-color:var(--accent);color:var(--accent-text)}
+button:disabled{opacity:.45;cursor:default}
+button.small{padding:0 7px;line-height:18px}
+.stage{padding:16px;overflow-x:auto}
+.frame{position:relative;margin:0 auto;width:1060px;border:1px solid var(--border);border-radius:8px;overflow:hidden;background:var(--window);box-shadow:0 2px 12px rgba(0,0,0,.08)}
+.menubar{display:flex;gap:18px;align-items:center;background:var(--menubar);padding:5px 14px}
+.menubar .board{font-weight:600}
+.muted{color:var(--muted)}
+.menubar .right{margin-left:auto;color:var(--muted)}
+.body{display:flex}
+.col{flex:none;width:170px;background:var(--column);border-right:1px solid var(--border);padding:6px 5px;display:flex;flex-direction:column;gap:2px}
+.col .hdr{font-weight:700;font-size:12px;padding:6px 10px 2px}
+.col .sep{border-top:1px solid var(--border);margin:5px 4px}
+.entry{padding:6px 10px;border-radius:6px;color:var(--muted)}
+.entry.on{background:var(--selected);color:var(--text);box-shadow:inset 3px 0 0 var(--accent)}
+.main{flex:1;min-width:0;display:flex;flex-direction:column;padding:10px 14px 14px;gap:10px}
+.strip{display:flex;gap:4px;align-items:center}
+.strip .tab{padding:4px 12px;border:1px solid var(--border);border-radius:6px;background:var(--control)}
+.strip .tab.on{background:var(--accent);border-color:var(--accent);color:var(--accent-text)}
+svg.board{display:block;margin:0 auto}
+svg text{font-family:Arimo,"Segoe UI",Helvetica,Arial,sans-serif}
+.panel{border:1px solid var(--border);border-radius:6px;background:var(--panel)}
+.row{display:flex;align-items:center;gap:8px 14px;padding:6px 12px;flex-wrap:wrap}
+.row+.row{border-top:1px solid var(--border)}
+.row .right{margin-left:auto;display:flex;gap:8px;align-items:center}
+.seg{display:inline-flex;border:1px solid var(--border);border-radius:6px;overflow:hidden}
+.seg span{padding:2px 10px;background:var(--control);cursor:pointer}
+.seg span+span{border-left:1px solid var(--border)}
+.seg span.on{background:var(--accent);color:var(--accent-text)}
+.seg span.new{outline:1px dashed var(--chg);outline-offset:-3px}
+.follow .big{font-size:20px;font-weight:700;min-width:80px}
+.follow .num{display:inline-flex;flex-direction:column;align-items:center;margin-right:14px}
+.follow .num b{font-size:18px}
+.follow .num span{color:var(--muted);font-size:11px}
+.lower{display:flex;gap:0;padding:6px 12px 10px}
+.listarea{min-width:0}
+.levelsarea{flex:1;border-left:1px solid var(--grid);margin-left:10px;padding-left:12px;color:var(--muted);display:flex;align-items:center;justify-content:center;text-align:center}
+.scroll{max-height:330px;overflow-y:auto;margin-top:6px;padding-right:4px}
+.cap{display:inline-block;min-width:18px;text-align:center;padding:0 4px;border:1px solid var(--keyline);border-bottom-width:2px;border-radius:4px;background:var(--key);font-size:11px;line-height:15px;cursor:pointer}
+table.nums th[title]{cursor:help;text-decoration:underline dotted var(--border)}
+.todo{display:inline-block;min-width:22px;padding:0 6px;border-radius:9px;border:1px dashed var(--muted);cursor:default}
+.todo:hover{border-color:var(--accent);background:var(--selected)}
+.sw{display:inline-block;width:11px;height:11px;border-radius:3px;vertical-align:-1px;margin-right:5px}
+.warn{color:var(--warn)}
+.err{color:var(--err)}
+.new{outline:1px dashed var(--chg);outline-offset:2px;border-radius:3px}
+table.nums{border-collapse:collapse;width:100%;margin-top:6px}
+table.nums th{color:var(--muted);font-weight:400;text-align:right;padding:3px 8px;border-bottom:1px solid var(--grid)}
+table.nums th:first-child,table.nums td:first-child{text-align:left}
+table.nums td{text-align:right;padding:4px 8px;border-bottom:1px solid var(--grid);white-space:nowrap}
+table.nums tr:hover td,table.nums tr.hl td{background:var(--selected)}
+.tip{position:fixed;pointer-events:none;z-index:20;background:var(--control);border:1px solid var(--border);border-radius:5px;padding:4px 8px;box-shadow:0 3px 10px rgba(0,0,0,.2);white-space:pre;font-size:12px;display:none}
+.notes{max-width:1060px;margin:0 auto;padding:4px 16px 30px;color:var(--muted);line-height:1.55}
+.notes b{color:var(--text);font-weight:600}
+.notes p{margin:0 0 8px}
+</style>
+</head>
+<body>
+<div class="controls" id="controls"></div>
+<div class="stage"><div class="frame" id="frame"></div></div>
+<div class="notes" id="notes"></div>
+<div class="tip" id="tip"></div>
+<script>
+"use strict";
+// ---- The board: a stand-in of 60 keys (not the F77's layout) ---------------------------------------
+const LAYOUT = [
+  [['`', 1], ['1', 1], ['2', 1], ['3', 1], ['4', 1], ['5', 1], ['6', 1], ['7', 1], ['8', 1], ['9', 1], ['0', 1], ['-', 1], ['=', 1], ['Bksp', 2]],
+  [['Tab', 1.5], ['Q', 1], ['W', 1], ['E', 1], ['R', 1], ['T', 1], ['Y', 1], ['U', 1], ['I', 1], ['O', 1], ['P', 1], ['[', 1], [']', 1], ['\\', 1.5]],
+  [['Caps', 1.75], ['A', 1], ['S', 1], ['D', 1], ['F', 1], ['G', 1], ['H', 1], ['J', 1], ['K', 1], ['L', 1], [';', 1], ["'", 1], ['Enter', 2.25]],
+  [['LShift', 2.25], ['Z', 1], ['X', 1], ['C', 1], ['V', 1], ['B', 1], ['N', 1], ['M', 1], [',', 1], ['.', 1], ['/', 1], ['RShift', 2.75]],
+  [['LCtrl', 1.5], ['Win', 1.25], ['LAlt', 1.5], ['Space', 6.25], ['RAlt', 1.5], ['Fn', 1.25], ['RCtrl', 1.75]],
+];
+const KEYS = [];
+LAYOUT.forEach((r, y) => { let x = 0; r.forEach(([n, w]) => { KEYS.push({ name: n, x, y, w }); x += w; }); });
+
+// A bin has no colour (Rico, 2026-11-29: hover only -- a colour each, or one hue light to dark, read
+// worse): each key its bin number, and a bin's keys lit while it is hovered.
+
+// ---- The simulation: the firmware's own binning -----------------------------------------------------
+function rng(seed) { return () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; }; }
+const SETUPS = {
+  'Model F, 3 bins (as the F77)': { beam: false, bins: 3, offset: 10, base: 386, spreadRow: 3.2, noise: 3, pressLo: 34, pressHi: 66 },
+  'Beam Spring, 8 bins (as the B104)': { beam: true, bins: 8, offset: -30, base: 368, spreadRow: 6, noise: 9, pressLo: 55, pressHi: 95 },
+  'Model F, 1 bin': { beam: false, bins: 1, offset: 10, base: 390, spreadRow: 1.2, noise: 3, pressLo: 34, pressHi: 66 },
+};
+// No drift while plugged in (Rico, 2026-11-29): the levels change as the PCB and the flippers age,
+// over far longer than a session.
+const WEAK = { press: 'Caps', never: 'RCtrl', noisy: 'G', untested: [']', '\\', 'Fn', 'Win', 'RAlt', '=', 'P', 'B', '/', 'Tab'] };
+
+function median(a) { const s = [...a].sort((p, q) => p - q); return s[Math.floor(s.length / 2)]; }
+
+function simulate() {
+  const st = SETUPS[state.setup], r = rng(7 + st.bins);
+  const sign = st.beam ? -1 : 1;
+  // Each key's resting level, as measured at power-up.
+  const keys = KEYS.map(k => {
+    const rest = Math.round(st.base + k.y * st.spreadRow + (k.x / 15) * 4 + (r() - 0.5) * 2 * st.noise);
+    return { ...k, rest };
+  });
+  // Sorted, cut into equal bins, median + offset.
+  const order = keys.map((k, i) => i).sort((a, b) => keys[a].rest - keys[b].rest);
+  const per = Math.ceil(keys.length / st.bins), bins = [];
+  for (let b = 0; b < st.bins; b++) {
+    const members = order.slice(b * per, (b + 1) * per);
+    members.forEach(i => keys[i].bin = b);
+    const ref = median(members.map(i => keys[i].rest));
+    bins.push({ ref, th: ref + st.offset });
+  }
+  // leyden_jar_bin_optimize(): each key to the bin whose reference is closest.
+  keys.forEach(k => { let best = k.bin; bins.forEach((b, i) => { if (Math.abs(b.ref - k.rest) < Math.abs(bins[best].ref - k.rest)) best = i; }); k.bin = best; });
+  keys.forEach(k => {
+    k.restFar = k.rest + sign * (1 + Math.round(r() * 2));   // the farthest toward the threshold at rest
+    const th = bins[k.bin].th;
+    if (k.name === WEAK.noisy) k.restFar = th - sign * 2;
+    if (WEAK.untested.includes(k.name)) k.peak = null;
+    else if (k.name === WEAK.press) k.peak = th + sign * 2;
+    else if (k.name === WEAK.never) k.peak = th - sign * 4;
+    else k.peak = k.rest + sign * Math.round(st.pressLo + r() * (st.pressHi - st.pressLo));
+    k.restMargin = sign * (th - k.restFar);
+    k.pressMargin = k.peak === null ? null : sign * (k.peak - th);
+    k.verdict = k.peak === null ? 'todo' : k.pressMargin < 0 ? 'failing' : (k.pressMargin < 3 || k.restMargin < 3) ? 'risk' : 'good';
+  });
+  bins.forEach((b, i) => {
+    const m = keys.filter(k => k.bin === i);
+    b.keys = m;
+    const tested = m.filter(k => k.peak !== null);
+    b.worstRest = m.reduce((w, k) => !w || k.restMargin < w.restMargin ? k : w, null);
+    b.worstPress = tested.reduce((w, k) => !w || k.pressMargin < w.pressMargin ? k : w, null);
+    b.counts = { good: 0, risk: 0, failing: 0, todo: 0 };
+    m.forEach(k => b.counts[k.verdict]++);
+  });
+  return { st, keys, bins };
+}
+
+// ---- State --------------------------------------------------------------------------------------
+const state = {
+  setup: 'Model F, 3 bins (as the F77)', tab: 'Bin map',
+  theme: 'Light', hoverTodo: null,
+  shown: new Set(['Calibration', 'Keys', 'Margins', 'Verdicts', 'Not pressed']),
+  selected: 'Caps', hoverBin: null, hoverKey: null,
+};
+const NUMBERS = ['Calibration', 'Keys', 'Margins', 'Verdicts', 'Not pressed'];
+let sim = simulate();
+const on = what => state.shown.has(what);
+const sgn = v => (v > 0 ? '+' : v < 0 ? '−' : '±') + Math.abs(v);
+
+// ---- Drawing ------------------------------------------------------------------------------------
+function boardSvg() {
+  const u = 38, pad = 8, w = 15 * u + 2 * pad, h = 5 * u + 2 * pad, multi = sim.bins.length > 1;
+  let s = `<svg class="board" width="${w}" height="${h}">`
+    + `<rect x="0" y="0" width="${w}" height="${h}" rx="8" fill="var(--plate)"/>`;
+  // Hovering a bin lights its keys; hovering its "not pressed" count, only those of them not pressed yet.
+  const lit = k => state.hoverTodo !== null ? k.bin === state.hoverTodo && k.verdict === 'todo'
+    : state.hoverBin !== null && k.bin === state.hoverBin;
+  const anyLit = state.hoverTodo !== null || state.hoverBin !== null;
+  sim.keys.forEach(k => {
+    const x = pad + k.x * u + 2, y = pad + k.y * u + 2, kw = k.w * u - 4, kh = u - 4;
+    const todo = k.verdict === 'todo';
+    let fill = 'var(--key)', stroke = 'var(--keyline)', sw = 1, dash = '';
+    if (lit(k)) { fill = 'var(--selected)'; stroke = 'var(--accent)'; }
+    else if (k.verdict === 'risk') { fill = 'var(--risk)'; stroke = 'var(--warn)'; }
+    else if (k.verdict === 'failing') { stroke = 'var(--err)'; sw = 2; }
+    // Not pressed yet: the outline dashed and muted until the first press (Rico, 2026-11-29).
+    if (todo) { dash = ' stroke-dasharray="4 3"'; sw = 1.4; if (!lit(k)) stroke = 'var(--muted)'; }
+    const dim = anyLit && !lit(k) ? 0.35 : 1;
+    const focus = k.name === state.selected || k.name === state.hoverKey;
+    s += `<g opacity="${dim}" data-key="${k.name}" style="cursor:pointer">`;
+    s += `<rect x="${x}" y="${y}" width="${kw}" height="${kh}" rx="5" fill="var(--key)" stroke="${stroke}" stroke-width="${sw}"${dash}/>`;
+    if (fill !== 'var(--key)') s += `<rect x="${x}" y="${y}" width="${kw}" height="${kh}" rx="5" fill="${fill}"/>`;
+    // A key with a press registered is ticked, as the app does (Mark::Checked); a problem keeps its colour instead.
+    if (k.verdict === 'good') s += `<text x="${x + kw - 4}" y="${y + 11}" font-size="10" text-anchor="end" fill="var(--ok)">✓</text>`;
+    if (focus) s += `<rect x="${x - 1}" y="${y - 1}" width="${kw + 2}" height="${kh + 2}" rx="6" fill="none" stroke="var(--accent)" stroke-width="2.5"/>`;
+    s += `<text x="${x + 4}" y="${y + 11}" font-size="9.5" fill="var(--text)">${esc(k.name)}</text>`;
+    s += `<text x="${x + 4}" y="${y + kh - 4}" font-size="8" fill="var(--muted)">${k.rest}</text>`;
+    if (multi) s += `<text x="${x + kw - 4}" y="${y + kh - 4}" font-size="8" text-anchor="end" fill="var(--muted)">${k.bin}</text>`;
+    s += `</g>`;
+  });
+  return s + `</svg>`;
+}
+const esc = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/'/g, '&#39;');
+
+function followHtml() {
+  const k = sim.keys.find(q => q.name === state.selected);
+  if (!k) return `<div class="row follow muted">Press a key, or click one: its levels show here, and stay once it is let go.</div>`;
+  const b = sim.bins[k.bin], multi = sim.bins.length > 1;
+  const num = (v, w) => `<span class="num"><b>${v ?? '–'}</b><span>${w}</span></span>`;
+  // A Model F rises when pressed, a Beam Spring falls: the press is the highest on one, the lowest on the other.
+  const away = k.rest - (sim.st.beam ? -1 : 1);
+  const highest = sim.st.beam ? away : k.peak, lowest = sim.st.beam ? k.peak : away;
+  return `<div class="row follow"><span class="big">${esc(k.name)}</span>${num(k.rest, 'now')}${num(highest, 'highest')}${num(lowest, 'lowest')}`
+    + `<span class="muted">threshold ${b.th}${multi ? `, bin ${k.bin}` : ''}</span></div>`;
+}
+
+function summaryHtml() {
+  const c = { good: 0, risk: 0, failing: 0, todo: 0 };
+  sim.keys.forEach(k => c[k.verdict]++);
+  return `<div class="row"><span>${c.good} good</span><span class="warn">${c.risk} at risk</span><span class="err">${c.failing} failing</span><span class="muted">${c.todo} to press</span>`
+    + `<span class="right"><button>Save report...</button><button>Clear</button></span></div>`;
+}
+
+// A key named in a cell is drawn as a small keycap, so that "2" reads as the key, not as a number.
+const cap = k => `<span class="cap" data-key="${esc(k.name)}">${esc(k.name)}</span>`;
+
+// The Bin map: one row per bin (Rico, 2026-11-29: the table, compact; strips took too much height,
+// and their dots were the Whole board's again). Each header explains itself on hover.
+function binTable() {
+  const multi = sim.bins.length > 1, cols = [];
+  const warnIf = (bad, text) => bad ? `<span class="warn">${text}</span>` : text;
+  if (on('Calibration')) {
+    cols.push(['threshold', 'The level at which a key of this bin counts as pressed, set at power-up', b => b.th]);
+    cols.push(['at rest', "The bin's median resting level, measured at power-up; the threshold is this plus the offset", b => b.ref]);
+  }
+  if (on('Keys')) cols.push(['keys', 'How many keys the controller put in this bin', b => b.keys.length]);
+  if (on('Margins')) {
+    cols.push(['nearest at rest', 'The key whose level at rest comes closest to the threshold, and how far it stays from it: too close, it may type by itself',
+      b => !b.worstRest ? '–' : b.worstRest.restMargin < 0 ? `${cap(b.worstRest)} <span class="err">${-b.worstRest.restMargin} past</span>`
+        : `${cap(b.worstRest)} ${warnIf(b.worstRest.restMargin < 3, `${b.worstRest.restMargin} away`)}`]);
+    cols.push(['weakest press', 'The key whose firmest press goes least far past the threshold: too little, presses may be missed',
+      b => !b.worstPress ? '–' : b.worstPress.pressMargin < 0 ? `${cap(b.worstPress)} <span class="err">${-b.worstPress.pressMargin} short</span>`
+        : `${cap(b.worstPress)} ${warnIf(b.worstPress.pressMargin < 3, `${b.worstPress.pressMargin} past`)}`]);
+  }
+  if (on('Verdicts')) {
+    cols.push(['at risk', 'Keys of this bin at risk: many in one bin point at its threshold rather than at the keys', b => b.counts.risk ? `<span class="warn">${b.counts.risk}</span>` : '–']);
+    cols.push(['failing', 'Keys of this bin never reaching the threshold when pressed', b => b.counts.failing ? `<span class="err">${b.counts.failing}</span>` : '–']);
+  }
+  if (on('Not pressed')) cols.push(['not pressed', 'Keys of this bin not pressed yet: their press is not known. Hover the number to see them on the board',
+    (b, i) => b.counts.todo ? `<span class="todo" data-todo="${i}">${b.counts.todo}</span>` : '–']);
+  return `<table class="nums"><tr><th>${multi ? 'bin' : ''}</th>${cols.map(c => `<th title="${esc(c[1])}">${c[0]}</th>`).join('')}</tr>`
+    + sim.bins.map((b, i) => `<tr data-bin="${i}" class="${state.hoverBin === i ? 'hl' : ''}"><td>${multi ? i : 'one bin'}</td>${cols.map(c => `<td>${c[2](b, i)}</td>`).join('')}</tr>`).join('') + `</table>`;
+}
+
+function binMapHtml() {
+  return binTable();
+}
+
+function lowerHtml() {
+  const tabs = `<span class="seg">${['Keys', 'Whole board', 'Bin map'].map(t => `<span data-tab="${t}" class="${state.tab === t ? 'on' : ''}${t === 'Bin map' ? ' new' : ''}">${t}</span>`).join('')}</span>`;
+  // The Bin map takes the panel's whole width, a key's last presses set aside while it shows (Rico,
+  // 2026-11-29): the table needs some 740 points at Nazg's 16 px, the list 56 % of the panel -- a window
+  // 1560 points wide or more, which a scaled display rarely gives.
+  const full = state.tab === 'Bin map';
+  let list;
+  if (state.tab === 'Keys') list = `<div class="scroll muted" style="height:200px;display:flex;align-items:center;justify-content:center">the keys to look at, as bars -- as built</div>`;
+  else if (state.tab === 'Whole board') list = `<div class="scroll muted" style="height:200px;display:flex;align-items:center;justify-content:center">one dot per key -- as built</div>`;
+  else list = binMapHtml();
+  const levels = full ? '' : `<div class="levelsarea">a key's last presses<br>side by side -- as built</div>`;
+  return `<div class="lower"><div class="listarea" style="width:${full ? '100%' : '58%'}">${tabs}<div style="margin-top:6px">${list}</div></div>${levels}</div>`;
+}
+
+function frameHtml() {
+  const proto = ['Keymap', 'Layout', 'Macros', 'Tap Dance', 'Combos', 'Key Overrides', 'QMK Settings'];
+  const col = `<div class="col"><div class="hdr">Vial</div>${proto.map(e => `<div class="entry">${e}</div>`).join('')}<div class="sep"></div><div class="hdr">Tools</div>`
+    + `<div class="entry">Matrix view</div><div class="entry on">Diagnostics</div><div class="entry">Device</div></div>`;
+  const first = `<div class="row"><b>Signal levels</b><span class="muted">press each key firmly twice, holding it a moment</span>`
+    + `<span class="right"><span class="muted">Threshold margin</span> rest 3 · press 3 <span class="seg"><span class="on">Board</span><span>Controller</span></span></span></div>`;
+  return `<div class="menubar"><span class="board">F77 Model F Keyboard ▾</span><span class="muted">Vial 6</span><span class="muted">Layout: US</span><span class="right">Settings</span></div>`
+    + `<div class="body">${col}<div class="main"><div class="strip"><span class="tab on">Signal levels</span><span class="tab">Key presses</span></div>`
+    + `${boardSvg()}<div class="panel">${first}${followHtml()}${summaryHtml()}${lowerHtml()}</div></div></div>`;
+}
+
+// ---- Controls -----------------------------------------------------------------------------------
+const CONTROLS = [
+  ['Board', 'setup', Object.keys(SETUPS)],
+  ['Tab', 'tab', ['Keys', 'Whole board', 'Bin map']],
+  ['Theme', 'theme', ['Light', 'Dark']],
+];
+function render() {
+  document.documentElement.dataset.theme = state.theme.toLowerCase();
+  sim = simulate();
+  let html = CONTROLS.map(([name, key, vals]) => `<div class="group"><span class="name">${name}</span>`
+    + vals.map(v => `<button data-key="${key}" data-val="${v}"${state[key] === v ? ' class="on"' : ''}>${v}</button>`).join('') + `</div>`).join('');
+  html += `<div class="group"><span class="name">Numbers per bin</span>` + NUMBERS.map(n => `<button data-num="${n}"${on(n) ? ' class="on"' : ''}>${n}</button>`).join('') + `</div>`;
+  document.getElementById('controls').innerHTML = html;
+  document.getElementById('frame').innerHTML = frameHtml();
+  document.getElementById('notes').innerHTML = NOTES;
+}
+document.getElementById('controls').addEventListener('click', e => {
+  const t = e.target.closest('button');
+  if (!t) return;
+  if (t.dataset.num) { state.shown.has(t.dataset.num) ? state.shown.delete(t.dataset.num) : state.shown.add(t.dataset.num); }
+  else if (t.dataset.key) { state[t.dataset.key] = t.dataset.val; }
+  render();
+});
+const frame = document.getElementById('frame'), tip = document.getElementById('tip');
+frame.addEventListener('click', e => {
+  const tab = e.target.closest('[data-tab]'), key = e.target.closest('[data-key]');
+  if (tab) state.tab = tab.dataset.tab;
+  else if (key) state.selected = key.dataset.key;
+  else return;
+  render();
+});
+frame.addEventListener('mouseover', e => {
+  const bin = e.target.closest('[data-bin]'), key = e.target.closest('.cap[data-key], g[data-key]'), todo = e.target.closest('[data-todo]');
+  const hb = bin ? +bin.dataset.bin : null, hk = key ? key.dataset.key : null, ht = todo ? +todo.dataset.todo : null;
+  if (hb !== state.hoverBin || hk !== state.hoverKey || ht !== state.hoverTodo) {
+    state.hoverBin = hb; state.hoverKey = hk; state.hoverTodo = ht;
+    document.getElementById('frame').innerHTML = frameHtml();
+  }
+  if (hk) {
+    const k = sim.keys.find(q => q.name === hk);
+    tip.textContent = `${k.name} · bin ${k.bin}\nat rest ${k.rest}, ${k.restMargin} from the threshold`
+      + (k.peak === null ? '\nnot pressed yet' : `\npressed ${k.peak}, ${k.pressMargin < 0 ? -k.pressMargin + ' short of' : k.pressMargin + ' past'} the threshold`);
+    tip.style.display = 'block';
+  } else tip.style.display = 'none';
+});
+frame.addEventListener('mousemove', e => { tip.style.left = (e.clientX + 14) + 'px'; tip.style.top = (e.clientY + 14) + 'px'; });
+frame.addEventListener('mouseleave', () => { tip.style.display = 'none'; state.hoverBin = state.hoverKey = state.hoverTodo = null; document.getElementById('frame').innerHTML = frameHtml(); });
+
+const NOTES = `
+<p><b>What a bin is</b> (the firmware, <code>common.c</code>): at power-up the controller measures every key at rest, sorts them, cuts them
+into equal groups -- 3 on the F77, 8 on the B104 -- and gives each group a threshold: its median resting level plus the activation
+offset (+10 on a Model F, −30 on a Beam Spring). Then each key moves to the bin whose median is nearest its own level. The
+thresholds stay as they are until the next power-up. Everything on this page is simulated by that algorithm.</p>
+<p><b>The Bin map</b> is a third button beside Keys and Whole board (dashed): a table, one row per bin (Rico, 2026-11-29 -- strips,
+one level axis per bin, took too much height, and their dots were the Whole board's again). Hover a row: its keys stand out on the
+board. A key in a cell is a small keycap, so that "2" reads as the key and not as a number; hover it for its levels, click it to follow
+it. Each column's header says what it is on hover (dotted underline).</p>
+<p><b>Full width</b> (Rico, 2026-11-29): the Bin map takes the panel's width, the key's last presses set aside while it shows --
+unlike Keys and Whole board, which share the row with them. In the list's place, 56 % of the panel, the table ran into the
+separator: it needs some 575 px here at 13 px, so some 740 points at Nazg's 16 px, which the list has only in a window 1560 points
+wide or more -- a 1920 display at 100 %, not at 125 % or 150 %, nor the tester's 300 % and 150 % screens. The followed key's line
+stays above the table, so its numbers are still on screen.</p>
+<p><b>No colour for bins</b> (Rico, 2026-11-29): the board keeps the verdicts' colours as in Keys, each key its bin number bottom
+right, and a bin hovered lights its keys and dims the rest. A colour each, and one hue light to dark, were tried and read worse.</p>
+<p><b>Numbers per bin</b>, each a toggle to keep or drop:
+<i>Calibration</i> -- the threshold and the median at power-up, what the tester asked for.
+<i>Keys</i> -- how many.
+<i>Margins</i> -- <i>nearest at rest</i>: the key whose resting level comes closest to its threshold, "25 away" (too close, it may type by
+itself); <i>weakest press</i>: the key whose firmest press goes least past it, "4 past", or "5 short" when it never gets there (presses
+missed). Orange under 3, the Threshold margin.
+<i>Verdicts</i> -- at risk and failing per bin, two columns: grouped in one bin, the bin is to blame rather than the keys.
+<i>Not pressed</i> -- the keys whose press is not known yet; hover the number to light just those keys on the board.</p>
+<p><b>Keys not pressed yet, on the board</b>: drawn dashed here, as chosen on this mockup (Rico, 2026-11-29) -- then taken out of
+Nazg once seen on the F77, the whole board dashed before a first press: "ugly". They stay plain, as before: a key with a press
+registered gets a tick (✓, <code>Mark::Checked</code>), one not pressed has none.</p>
+<p><b>Dropped</b> (Rico, 2026-11-29): the drift since power-up -- levels move only as the PCB and the flippers age, over far
+longer than a session. <i>Not fitting</i> -- a key resting nearer another bin's median than its own, held at power-up or adjusted
+since. <i>Recalibrate</i> -- the Leyden Jar's Reboot (<code>0x8A</code>). <i>A threshold adjustable</i> -- the firmware's set (<code>0x85</code>), in RAM until the next power-up.</p>
+`;
+render();
+</script>
+</body>
+</html>

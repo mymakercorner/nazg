@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- SPDX-FileCopyrightText: 2026 Rico <rico@mymakercorner.com> -->
+<!-- Mockup: Device in one place on a Leyden Jar board (tester-feedback.md, 26).
+
+     Today a Leyden Jar board has two Device pages. Tools > Device (ui/NazgDeviceSection.*, every
+     board): Reset keymap, Empty macros, and the bootloader -- through VIA's command where the firmware
+     has it (a secure Vial build, unlocked), else a line saying how, ending "Or Diagnostics, in Device".
+     Diagnostics > Device (ui/NazgDiagnosticsSection.cpp, DrawDevicePanel()): the controller's, Vial's
+     and USB's information, Enter bootloader and Erase EEPROM through the Leyden Jar's own commands --
+     which answer on an insecure build and on a locked one.
+
+     Proposed: Tools > Device holds it all on a Leyden Jar board, and Diagnostics' strip loses Device.
+     The variants: what the panel shows first; whether the bootloader asks (Device asks, Diagnostics
+     does not -- Rico, 2026-10-17 and 2026-10-18); the information on other boards; and the bins in
+     Signal levels, item 9's one line.
+
+     Values: the F77's Vial and USB lines are those of diagnostics-section.html; its three bins are
+     made up (Model F); the B104's one bin is from its controller (2026-10-17), threshold derived. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Device in one place mockup</title>
+<style>
+:root{--window:#f3f3f5;--menubar:#e3e4e9;--text:#1d1e22;--muted:#6b6e78;--control:#ffffff;--border:#c8cad2;--accent:#3b82f6;--accent-text:#fff;--panel:#f8f8fa;--column:#ebecf0;--selected:rgba(59,130,246,.16);
+--plate:#d3d4d8;--key:#ffffff;--keyline:#b4b7c2;--ok:#15803d;--warn:#c2410c;--err:#dc2626;--chg:#2563eb;--chgface:#e3edfd;--shade:rgba(20,22,30,.35)}
+:root[data-theme="dark"]{--window:#0f0f11;--menubar:#24252b;--text:#ececf1;--muted:#80838f;--control:#20232b;--border:#3a3d48;--accent:#4296fa;--accent-text:#fff;--panel:#16171b;--column:#16171b;--selected:rgba(66,150,250,.22);
+--plate:#1c1d23;--key:#3a3c48;--keyline:#4b4e5c;--ok:#4ade80;--warn:#fb923c;--err:#f87171;--chg:#60a5fa;--chgface:#1b2a44;--shade:rgba(0,0,0,.55)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--window);color:var(--text);font-family:Arimo,"Segoe UI",Helvetica,Arial,sans-serif;font-size:13px}
+.controls{display:flex;flex-wrap:wrap;gap:8px 22px;padding:10px 16px;border-bottom:1px solid var(--border);background:var(--panel)}
+.group{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+.group .name{color:var(--muted);margin-right:4px}
+button{font:inherit;padding:3px 10px;border-radius:6px;border:1px solid var(--border);background:var(--control);color:var(--text);cursor:pointer}
+button.on,button.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-text)}
+button.danger{background:var(--err);border-color:var(--err);color:#fff}
+button.redtext{color:var(--err)}
+button:disabled{opacity:.45;cursor:default}
+code{font-family:Consolas,monospace;font-size:12px}
+.stage{padding:16px;overflow-x:auto}
+.frame{position:relative;margin:0 auto;width:1000px;border:1px solid var(--border);border-radius:8px;overflow:hidden;background:var(--window);box-shadow:0 2px 12px rgba(0,0,0,.08)}
+.menubar{display:flex;gap:18px;align-items:center;background:var(--menubar);padding:5px 14px}
+.menubar .board{font-weight:600}
+.muted{color:var(--muted)}
+.menubar .right{margin-left:auto;color:var(--muted)}
+.body{display:flex;min-height:470px}
+.col{flex:none;width:180px;background:var(--column);border-right:1px solid var(--border);padding:6px 5px;display:flex;flex-direction:column;gap:2px}
+.col .hdr{font-weight:700;font-size:12px;padding:6px 10px 2px}
+.col .sep{border-top:1px solid var(--border);margin:5px 4px}
+.entry{padding:7px 10px;border-radius:6px;color:var(--muted)}
+.entry.on{background:var(--selected);color:var(--text);box-shadow:inset 3px 0 0 var(--accent)}
+.main{flex:1;min-width:0;display:flex;flex-direction:column;padding:10px 14px 14px;gap:10px}
+.strip{display:flex;gap:4px;align-items:center}
+.strip .tab{padding:4px 12px;border:1px solid var(--border);border-radius:6px;background:var(--control)}
+.strip .tab.on{background:var(--accent);border-color:var(--accent);color:var(--accent-text)}
+.strip .tab.gone{text-decoration:line-through;opacity:.5;border-style:dashed}
+svg.board{display:block;margin:0 auto}
+.panel{border:1px solid var(--border);border-radius:6px;background:var(--panel);padding-bottom:10px}
+.head{display:flex;align-items:center;gap:6px 14px;padding:7px 12px;flex-wrap:wrap;min-height:38px}
+.lines{display:grid;grid-template-columns:110px 1fr;gap:6px 14px;padding:4px 12px;align-items:center}
+.lines .ctl{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.new{outline:1px dashed var(--chg);outline-offset:2px;border-radius:4px}
+.sepline{border-top:1px solid var(--border);margin:8px 0}
+.cols{display:grid;grid-template-columns:repeat(3,1fr);padding:0 12px}
+.cols>div{padding:0 12px;border-left:1px solid var(--border)}
+.cols>div:first-child{border-left:none;padding-left:0}
+.cols h4{margin:2px 0 4px;font-size:13px}
+.facts{display:grid;grid-template-columns:auto 1fr;gap:2px 10px}
+.facts span:nth-child(odd){color:var(--muted)}
+.folded{padding:2px 12px;color:var(--text)}
+.summary{display:flex;gap:14px;align-items:center;padding:7px 12px;flex-wrap:wrap}
+.summary .box{display:inline-block;width:9px;height:9px;border:1px solid var(--keyline);border-radius:2px;margin-right:5px;vertical-align:-1px}
+.summary .right{margin-left:auto;display:flex;gap:8px}
+.follow{padding:4px 12px;display:flex;gap:14px;align-items:baseline;flex-wrap:wrap}
+.follow .big{font-size:22px;font-weight:700}
+.calib{padding:2px 12px;color:var(--muted)}
+.calib b{color:var(--text);font-weight:400}
+.listph{margin:6px 12px 0;height:70px;border:1px dashed var(--border);border-radius:6px;display:flex;align-items:center;justify-content:center;color:var(--muted)}
+.shade{position:absolute;inset:0;background:var(--shade);display:flex;align-items:center;justify-content:center;z-index:6}
+.dialog{width:470px;max-width:92%;border:1px solid var(--border);border-radius:8px;background:var(--window);box-shadow:0 8px 30px rgba(0,0,0,.3)}
+.dialog .dt{padding:8px 14px;font-weight:700;border-bottom:1px solid var(--border);background:var(--menubar);border-radius:8px 8px 0 0}
+.dialog .db{padding:12px 14px;line-height:1.55}
+.dialog .df{display:flex;gap:8px;justify-content:flex-end;align-items:center;padding:8px 14px 12px}
+.notes{max-width:1000px;margin:0 auto;padding:4px 16px 30px;color:var(--muted);line-height:1.55}
+.notes b{color:var(--text);font-weight:600}
+.notes p{margin:0 0 8px}
+</style>
+</head>
+<body>
+<div class="controls" id="controls"></div>
+<div class="stage"><div class="frame" id="frame"></div></div>
+<div class="notes" id="notes"></div>
+<script>
+"use strict";
+const BOARDS = {
+  'F77, locked': { name: 'F77 Model F Keyboard', proto: 'Vial 6', vial: true, secure: true, locked: true, lj: true, macros: 64,
+    beam: false, th: [402, 411, 420], rest: [392, 401, 410] },
+  'F77, unlocked': { name: 'F77 Model F Keyboard', proto: 'Vial 6', vial: true, secure: true, locked: false, lj: true, macros: 64,
+    beam: false, th: [402, 411, 420], rest: [392, 401, 410] },
+  'B104 (insecure)': { name: 'Model F Labs B104', proto: 'Vial 6', vial: true, secure: false, lj: true, macros: 64,
+    beam: true, th: [346], rest: [376] },
+  'Phoenix (VIA, no Leyden Jar)': { name: 'Phoenix Project No 1', proto: 'VIA 12', vial: false, lj: false, macros: 16 },
+};
+const state = { board: 'F77, locked', step: 'Device', first: 'Actions first', boot: 'Asks first', others: 'As today', bins: 'One line', theme: 'Light' };
+const STEPS = ['Device', 'Ask: bootloader', 'Ask: erase', 'Diagnostics'];
+const b = () => BOARDS[state.board];
+
+function boardSvg() {
+  const u = 34, rows = [[1, 0.5, 4, 0.5, 4, 0.5, 4], [15], [1.5, 13, 1.5], [1.75, 12, 2.25], [2.25, 11, 2.75], [1.25, 1.25, 1.25, 6.25, 1.25, 1.25, 1.25, 1.25]];
+  const diag = state.step === 'Diagnostics';
+  let svg = `<svg class="board" width="${15 * u + 20}" height="${6 * u + 20}"><rect x="2" y="2" width="${15 * u + 16}" height="${6 * u + 16}" rx="8" fill="var(--plate)"/>`;
+  rows.forEach((r, y) => {
+    let x = 0;
+    r.forEach((w, i) => {
+      const gap = (y === 0 && i % 2 === 1);
+      const n = (w > 2 && y > 0 && y < 5) ? Math.round(w) : (y === 0 && !gap ? Math.round(w) : 1);
+      const kw = w / n;
+      for (let k = 0; k < n && !gap; k++) {
+        const focus = diag && y === 3 && k === 3;   // D, followed
+        svg += `<rect x="${10 + (x + k * kw) * u + 2}" y="${10 + y * u + 2}" width="${kw * u - 4}" height="${u - 4}" rx="5" fill="var(--key)" stroke="${focus ? 'var(--accent)' : 'var(--keyline)'}" stroke-width="${focus ? 2.5 : 1}"/>`;
+        if (diag && kw <= 1.01 && y > 0) {
+          const cx = 10 + (x + k * kw) * u + kw * u / 2, cy = 10 + y * u;
+          const bin = b().th.length > 1 ? (k + y) % b().th.length : null;
+          svg += `<text x="${cx}" y="${cy + 24}" font-size="7.5" text-anchor="middle" fill="var(--muted)">${b().rest[bin || 0] + 3}${bin !== null ? ' · ' + bin : ''}</text>`;
+        }
+      }
+      x += w;
+    });
+  });
+  return svg + `</svg>`;
+}
+
+function menubarHtml() {
+  const lock = b().vial && b().secure ? `<span class="muted">${b().locked ? 'Locked' : 'Unlocked'}</span>` : '';
+  return `<div class="menubar"><span class="board">${b().name} ▾</span><span class="muted">${b().proto}</span><span class="muted">Layout: US</span>${lock}<span class="right">Settings</span></div>`;
+}
+
+function columnHtml() {
+  const on = state.step === 'Diagnostics' ? 'Diagnostics' : 'Device';
+  const proto = b().vial ? ['Keymap', 'Layout', 'Macros', 'Tap Dance', 'Combos', 'Key Overrides', 'QMK Settings'] : ['Keymap', 'Layout', 'Macros', 'Lighting'];
+  let html = `<div class="col"><div class="hdr">${b().vial ? 'Vial' : 'VIA'}</div>` + proto.map(e => `<div class="entry">${e}</div>`).join('');
+  html += `<div class="sep"></div><div class="hdr">Tools</div><div class="entry">Matrix view</div>`;
+  if (b().lj) html += `<div class="entry${on === 'Diagnostics' ? ' on' : ''}">Diagnostics</div>`;
+  return html + `<div class="entry${on === 'Device' ? ' on' : ''}">Device</div></div>`;
+}
+
+const facts = rows => `<div class="facts">${rows.map(([n, v]) => `<span>${n}</span><span>${v}</span>`).join('')}</div>`;
+function calibration(sep) {
+  const t = b().th;
+  return t.map((th, i) => `${t.length > 1 ? `bin ${i}: ` : ''}threshold ${th}, at rest ${b().rest[i]}`).join(sep);
+}
+function infoHtml() {
+  const lj = b().lj, cols = [];
+  if (lj) cols.push(`<div><h4>Leyden Jar</h4>${facts([['Protocol', '0.9.1'], ['Switches', b().beam ? 'Beam Spring' : 'Model F'], ['Wiring', "the Leyden Jar's own"],
+    ['QMK matrix', b().beam ? '8 rows x 18 columns' : '8 rows x 16 columns'], ['Controller', b().beam ? '8 rows x 18 columns' : '8 rows x 16 columns'], ['Calibration', calibration('<br>')]])}</div>`);
+  if (b().vial) cols.push(`<div><h4>Vial</h4>${facts([['Keyboard UID', 'B92DC7607307B9E5'], ['VIA protocol', '9'], ['Definition', '704 bytes, from the board']])}</div>`);
+  else cols.push(`<div><h4>VIA</h4>${facts([['Definition', 'VIA registry, phoenix.json']])}</div>`);
+  cols.push(`<div><h4>USB</h4>${facts([['Vendor : product', lj ? '1209 : 4704' : '4D4D : 0001'], ['Manufacturer', lj ? 'MODEL F LABS LLC' : 'Phoenix'], ['Release', '1.00'], ['Interface', 'usage page FF60, usage 61']])}</div>`);
+  return `<div class="cols${lj ? '' : ' new'}" style="${lj ? '' : 'grid-template-columns:1fr 1fr'}">${cols.join('')}</div>`;
+}
+
+function actionsHtml() {
+  const board = b(), lj = board.lj;
+  let boot;
+  if (lj)
+    boot = `<button>Enter bootloader${state.boot === 'Asks first' ? '...' : ''}</button><span class="muted">to flash a new firmware: the board leaves Nazg and shows as a drive${board.locked ? ' -- the Leyden Jar does it locked too' : ''}</span>`;
+  else
+    boot = `<span class="muted">VIA's firmware has no bootloader command: press the lit keys as the board shows, in turn -- the last holds QK_BOOT on layer 1.</span>`;
+  let html = `<div class="lines"><div>Firmware</div><div class="ctl${lj ? ' new' : ''}">${boot}</div>`
+    + `<div>Keymap</div><div class="ctl"><button>Reset keymap...</button><span class="muted">every layer's keys and knobs, as the firmware was built</span></div>`
+    + `<div>Macros</div><div class="ctl"><button>Empty macros...</button><span class="muted">all ${board.macros}</span></div>`;
+  if (lj) html += `<div>EEPROM</div><div class="ctl new"><button class="redtext">Erase EEPROM...</button><span class="muted">everything the board keeps -- layers, macros, tap dances, combos, overrides, settings -- back to the firmware's own; it restarts</span></div>`;
+  return html + `</div>`;
+}
+
+function devicePanel() {
+  const board = b();
+  const head = `<div class="head"><b>${board.name}</b><span class="muted">${board.proto}, keycodes 0.0.7</span></div>`;
+  const showInfo = board.lj || state.others === 'With information';
+  if (!showInfo) return `<div class="panel">${head}${actionsHtml()}</div>`;
+  if (state.first === 'Information folded')
+    return `<div class="panel">${head}${actionsHtml()}<div class="sepline"></div><div class="folded">▸ Information <span class="muted">-- controller, ${board.vial ? 'Vial' : 'VIA'}, USB</span></div></div>`;
+  const parts = state.first === 'Actions first' ? [actionsHtml(), infoHtml()] : [infoHtml(), actionsHtml()];
+  return `<div class="panel">${head}${parts[0]}<div class="sepline"></div>${parts[1]}</div>`;
+}
+
+function diagnosticsMain() {
+  const board = b(), multi = board.th.length > 1;
+  const strip = `<div class="strip"><span class="tab on">Signal levels</span><span class="tab">Key presses</span><span class="tab gone">Device</span></div>`;
+  let calibLine = '';
+  if (state.bins === 'One line')
+    calibLine = `<div class="calib new">${board.beam ? 'Beam Spring' : 'Model F'} -- ${calibration(' · ')}</div>`;
+  const followBins = state.bins === 'In the following line' && multi
+    ? `<span class="muted new">other bins: ${board.th.map((t, i) => i === 0 ? null : `${i}: ${t} / ${board.rest[i]}`).filter(Boolean).join(' · ')}</span>` : '';
+  const panel = `<div class="panel"><div class="summary"><span><span class="box"></span>62 good</span><span><span class="box" style="border-color:var(--warn);background:var(--chgface)"></span>3 at risk</span>`
+    + `<span><span class="box" style="border-color:var(--err)"></span>0 failing</span><span class="muted">10 to press</span><span class="right"><button>Save report...</button><button>Clear</button></span></div>`
+    + calibLine
+    + `<div class="follow"><span class="big">D</span><span>now ${board.rest[0] + 3} · highest ${board.th[0] + 51} · lowest ${board.rest[0] - 1}</span><span class="muted">threshold ${board.th[0]}${multi ? ', bin 0' : ''}</span>${followBins}</div>`
+    + `<div class="listph">the keys to look at, as bars -- as built</div></div>`;
+  return strip + boardSvg() + panel;
+}
+
+function askHtml() {
+  const board = b(), boot = state.step === 'Ask: bootloader';
+  const title = boot ? `Enter the bootloader of the ${board.name}?` : `Erase the EEPROM of the ${board.name}?`;
+  const body = boot ? `The ${board.name} restarts in its bootloader, to take a new firmware: it leaves Nazg, and shows as a drive -- RPI-RP2. Flash it, and it comes back in the list.`
+    : `Every layer, macro, tap dance, combo, key override and QMK setting goes back to the firmware's own. It cannot be undone. The board restarts and comes back in the list.`
+      + `<br><br><span class="muted">To keep them, Save to file... first: Load from file... brings them back.</span>`;
+  const act = boot ? `<button class="primary">Enter bootloader</button>` : `<button class="danger">Erase</button>`;
+  return `<div class="shade"><div class="dialog"><div class="dt">${title}</div><div class="db">${body}</div><div class="df"><button>Cancel</button>${act}</div></div></div>`;
+}
+
+function frameHtml() {
+  let main;
+  if (state.step === 'Diagnostics') main = diagnosticsMain();
+  else main = `<div class="strip"><span class="tab on">Layer 0</span><span class="tab">Layer 1</span><span class="tab">Layer 2</span></div>${boardSvg()}${devicePanel()}`;
+  let html = menubarHtml() + `<div class="body">${columnHtml()}<div class="main">${main}</div></div>`;
+  if (state.step.startsWith('Ask')) html += askHtml();
+  return html;
+}
+
+const CONTROLS = [
+  ['Step', 'step', STEPS],
+  ['Board', 'board', Object.keys(BOARDS)],
+  ['Device shows', 'first', ['Actions first', 'Information first', 'Information folded']],
+  ['Bootloader', 'boot', ['Asks first', 'At once']],
+  ['Other boards', 'others', ['As today', 'With information']],
+  ['Bins in Signal levels', 'bins', ['None', 'One line', 'In the following line']],
+  ['Theme', 'theme', ['Light', 'Dark']],
+];
+function disabled(key, v) {
+  const lj = b().lj;
+  if (key === 'step' && !lj && (v === 'Diagnostics' || v === 'Ask: erase' || v === 'Ask: bootloader')) return true;
+  if (key === 'step' && v === 'Ask: bootloader' && state.boot === 'At once') return true;
+  if (key === 'others' && lj) return true;
+  if (key === 'bins' && v === 'In the following line' && lj && b().th.length < 2) return true;
+  return false;
+}
+function render() {
+  document.documentElement.dataset.theme = state.theme.toLowerCase();
+  for (const [, key, vals] of CONTROLS) if (disabled(key, state[key])) state[key] = vals.find(v => !disabled(key, v));
+  document.getElementById('controls').innerHTML = CONTROLS.map(([name, key, vals]) =>
+    `<div class="group"><span class="name">${name}</span>` + vals.map(v =>
+      `<button data-key="${key}" data-val="${v}"${state[key] === v ? ' class="on"' : ''}${disabled(key, v) ? ' disabled' : ''}>${v}</button>`).join('') + `</div>`).join('');
+  document.getElementById('frame').innerHTML = frameHtml();
+  document.getElementById('notes').innerHTML = NOTES;
+}
+document.getElementById('controls').addEventListener('click', e => {
+  const t = e.target.closest('button[data-key]');
+  if (!t || t.disabled) return;
+  state[t.dataset.key] = t.dataset.val;
+  render();
+});
+
+const NOTES = `
+<p><b>What changes.</b> A Leyden Jar board has two Device pages today: Tools > Device (the two resets, and a line sending the
+user to Diagnostics for the bootloader) and Diagnostics > Device (the information, Enter bootloader, Erase EEPROM). The tester
+found the first nearly empty. Here <b>Tools > Device holds it all</b>, and Diagnostics' strip keeps Signal levels and Key presses
+(<i>Step: Diagnostics</i>, Device struck through). Dashed: what is new on that page.</p>
+<p><b>The bootloader on a Leyden Jar board</b> goes through the Leyden Jar's own command, as Diagnostics does now: it answers on
+an insecure build (the B104) and on a locked one (the F77 locked, seen 2026-10-18), so the button is never greyed and the lit
+QK_BOOT keys never show there -- item 28's case gone on his board. A secure Vial board unlocked could use VIA's command instead;
+nothing would differ for the user.</p>
+<p><b>Asks first or at once.</b> Diagnostics enters at once, as the Leyden Jar tool (Rico, 2026-10-17); Device asks, as every one
+of its actions (2026-10-18). One page, one rule: <i>Asks first</i> keeps Device's; <i>At once</i> keeps the tool's. Erase asks
+either way.</p>
+<p><b>Erase EEPROM</b> last, its text red, after the two resets it includes. It restarts the board: the list says so, as now.</p>
+<p><b>The information.</b> <i>Actions first</i>: the page opens on what is done, the facts below. <i>Information first</i>: as
+Diagnostics' Device page. <i>Information folded</i>: one line, opened when wanted. The Vial column drops its protocol, already in
+the header (Vial 6). Read when the section is shown -- the controller's information and Vial's UID, a few round trips -- with key
+output left on: nothing on this page reads keys.</p>
+<p><b>Other boards.</b> <i>As today</i>: the three lines. <i>With information</i>: the Vial or VIA and USB columns on every board
+-- VID:PID, the UID, which definition draws it (item 12 asked where the file comes from). Not asked by anyone; the cheaper
+choice is As today.</p>
+<p><b>The bins in Signal levels</b> (item 26's second half, item 9's one line): the controller's calibration, every bin side by
+side, while adjusting a key. <i>One line</i>: muted, under the verdicts. <i>In the following line</i>: the focused key's own bin is
+already there; the others after it (several bins only). <i>None</i>: as built -- each key's bin is under its name, its threshold
+in the tooltip. A Diagnostics page id saved as "device" opens Signal levels (item 24).</p>`;
+render();
+</script>
+</body>
+</html>

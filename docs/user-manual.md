@@ -824,6 +824,13 @@ Level Monitor. The strip has:
   keyboard, every key's levels and why, the board and the controller's connectors, and every reading
   since Clear inside it. It opens in any browser, with nothing to install; click a key there as in
   Nazg. Some company mail refuses web pages as attachments: zip it, or share a link to it.
+  **Bin map**, beside Keys and Whole board, shows the controller's calibration, one row per bin: at
+  power-up the controller sorts the keys by their level at rest into bins, each with its own
+  threshold. Each row gives the bin's threshold and level at rest, its number of keys, the key
+  resting nearest the threshold and the weakest press, with how far, and how many of its keys are at
+  risk, failing or not pressed yet. Hover a row to see its keys on the board, or its "not pressed"
+  number to see just those; hover a column's name for what it means. When the keys at risk gather in
+  one bin, its threshold rather than the keys is likely to blame.
 
     ![Signal levels: 28 keys good, F selected](user-manual/diagnostics-signal-levels.png)
 

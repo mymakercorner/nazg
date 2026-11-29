@@ -575,6 +575,15 @@ namespace nazg
         m_Selected = key;
     }
 
+    // Before the first judgement no key has been pressed.
+    bool DiagnosticsSection::IsNotPressed(size_t key) const
+    {
+        if (m_Health.keys.empty())
+            return true;
+        return key < m_Health.keys.size() && m_Health.keys[key].verdict == KeyVerdict::ToDo &&
+               m_Health.keys[key].toDo == KeyToDo::Press;
+    }
+
     bool DiagnosticsSection::IsPressedNow(size_t key) const
     {
         const Key& k = m_Keys[key];
@@ -857,6 +866,14 @@ namespace nazg
                     (m_HoveredColumn && m_Keys[*key].controllerColumn == *m_HoveredColumn &&
                      m_Health.keys[*key].stats.pressMargin))
                     described.marks |= Mark::Highlighted;
+            }
+
+            // The Bin map's row under the pointer: its keys lit, the others dimmed -- on its "not pressed"
+            // count, only those keys.
+            if (key && *key < m_Keys.size() && m_HoveredBin)
+            {
+                const bool lit = m_Keys[*key].bin == *m_HoveredBin && (!m_HoveringNotPressed || IsNotPressed(*key));
+                described.marks |= lit ? Mark::Highlighted : Mark::Dimmed;
             }
 
             // The key's name first, so the key under the eyes is named (tester-feedback.md, 3); then
@@ -1169,7 +1186,10 @@ namespace nazg
         // The list and a key's levels share one height, the list scrolling inside it.
         const float lineHeight = ImGui::GetFrameHeightWithSpacing();
         const float height     = std::max(c_ListMinHeight * u, ImGui::GetContentRegionAvail().y - lineHeight - 4 * u);
-        const float listWidth  = std::floor(ImGui::GetContentRegionAvail().x * 0.56f);
+        // The Bin map takes the whole width, a key's levels set aside while it shows (Rico, 2026-11-29):
+        // its table needs some 740 points, which 56 % of the panel gives only in a window 1560 wide.
+        const bool  binMap    = m_Tab == ListTab::BinMap;
+        const float listWidth = binMap ? ImGui::GetContentRegionAvail().x : std::floor(ImGui::GetContentRegionAvail().x * 0.56f);
 
         ImGui::BeginChild("keys", ImVec2(listWidth, height));
         ImGui::PushTextWrapPos(0.0f);
@@ -1177,17 +1197,20 @@ namespace nazg
         ImGui::PopTextWrapPos();
         ImGui::EndChild();
 
-        // A vertical line between the two, no box around the key's levels (Rico, 2026-10-17).
-        ImGui::SameLine(0.0f, spacing);
-        const ImVec2 line = ImGui::GetCursorScreenPos();
-        ImGui::GetWindowDrawList()->AddLine(line, ImVec2(line.x, line.y + height), GridColour());
-        ImGui::Dummy(ImVec2(1.0f, height));
-        ImGui::SameLine(0.0f, 2 * spacing);
-        ImGui::BeginChild("levels", ImVec2(0.0f, height));
-        ImGui::PushTextWrapPos(0.0f);
-        DrawKeyLevels();
-        ImGui::PopTextWrapPos();
-        ImGui::EndChild();
+        if (!binMap)
+        {
+            // A vertical line between the two, no box around the key's levels (Rico, 2026-10-17).
+            ImGui::SameLine(0.0f, spacing);
+            const ImVec2 line = ImGui::GetCursorScreenPos();
+            ImGui::GetWindowDrawList()->AddLine(line, ImVec2(line.x, line.y + height), GridColour());
+            ImGui::Dummy(ImVec2(1.0f, height));
+            ImGui::SameLine(0.0f, 2 * spacing);
+            ImGui::BeginChild("levels", ImVec2(0.0f, height));
+            ImGui::PushTextWrapPos(0.0f);
+            DrawKeyLevels();
+            ImGui::PopTextWrapPos();
+            ImGui::EndChild();
+        }
 
         DrawKeyOutputLine();
     }
@@ -1441,11 +1464,23 @@ namespace nazg
         const float u = Unit();
         m_HoveredKey.reset();
         m_HoveredColumn.reset();
+        m_HoveredBin.reset();
+        m_HoveringNotPressed = false;
 
-        // Keys and Whole board: two answers to where the problems are, sharing one place.
-        if (const int chosen = Segments({ "Keys", "Whole board" }, m_Tab == ListTab::WholeBoard ? 1 : 0); chosen >= 0)
-            m_Tab = chosen == 1 ? ListTab::WholeBoard : ListTab::Keys;
+        // Keys and Whole board: two answers to where the problems are, sharing one place; the Bin map,
+        // the controller's calibration beside what each bin's keys show.
+        if (const int chosen = Segments({ "Keys", "Whole board", "Bin map" }, static_cast<int>(m_Tab)); chosen >= 0)
+            m_Tab = static_cast<ListTab>(chosen);
         ImGui::SameLine();
+
+        if (m_Tab == ListTab::BinMap)
+        {
+            ColouredText(PanelColour::Muted, "the controller's calibration, one row per bin: hover a row to see its keys");
+            ImGui::BeginChild("bins");
+            DrawBinMap();
+            ImGui::EndChild();
+            return;
+        }
 
         if (m_Tab == ListTab::WholeBoard)
         {
@@ -1557,6 +1592,239 @@ namespace nazg
 
         ImGui::PopTextWrapPos();
         ImGui::EndChild();
+    }
+
+    // A key named in a cell, drawn as a small keycap -- so that "2" reads as the key, not as a number
+    // (Rico, 2026-11-29). Its tooltip and click are the board's.
+    bool DiagnosticsSection::DrawKeyChip(size_t key, const char* id)
+    {
+        const float        u    = Unit();
+        const std::string& name = m_Keys[key].name;
+        const ImVec2       text = ImGui::CalcTextSize(name.c_str());
+        const ImVec2       size(std::max(text.x + 8 * u, 20 * u), ImGui::GetTextLineHeight() + 2 * u);
+        const ImVec2       at = ImGui::GetCursorScreenPos();
+
+        ImGui::PushID(id);
+        const bool clicked = ImGui::InvisibleButton("##key", size);
+        ImGui::PopID();
+        const bool hovered = ImGui::IsItemHovered();
+        if (hovered)
+        {
+            m_HoveredKey = key;
+            if (key < m_Health.keys.size())
+                ImGui::SetTooltip("%s", TooltipOf(key).c_str());
+        }
+
+        const BoardColours::Keycap colours  = BoardColours::Fill(KeyFill::Neutral, 0.0f);
+        ImDrawList* const          drawList = ImGui::GetWindowDrawList();
+        const ImVec2               end(at.x + size.x, at.y + size.y);
+        drawList->AddRectFilled(at, end, colours.face, 3 * u);
+        drawList->AddRect(at, end, hovered ? BoardColours::Highlighted() : BoardColours::Outline(), 3 * u, 0,
+                          hovered ? 2.0f : 1.0f);
+        drawList->AddText(ImVec2(at.x + (size.x - text.x) / 2, at.y + (size.y - text.y) / 2), colours.legend, name.c_str());
+        if (clicked)
+            ClickKey(key);
+        return clicked;
+    }
+
+    // The Bin map (Rico, 2026-11-29; tester-feedback.md, 26; ui-design/bin-map.html): one row per bin
+    // -- what the controller set at power-up, then what its keys show. The firmware sorts the keys by
+    // their level at rest, cuts them into equal bins and gives each its median plus the activation
+    // offset; so a bin's keys failing together blame its threshold rather than the keys. A table, not
+    // a drawing: the Whole board shows the dots already. No colour per bin: a row hovered lights its
+    // keys on the board.
+    void DiagnosticsSection::DrawBinMap()
+    {
+        const float  u     = Unit();
+        const size_t count = std::max<size_t>(1, m_Info.thresholds.size());
+        const bool   many  = count > 1;
+
+        struct Bin
+        {
+            size_t                keys = 0, atRisk = 0, failing = 0, notPressed = 0;
+            std::optional<size_t> nearestRest;    // the key resting closest to the threshold
+            std::optional<size_t> weakestPress;   // the key whose firmest press goes least past it
+        };
+        std::vector<Bin> bins(count);
+
+        // A press that never crossed is weaker than any that did.
+        const auto pressScore = [](const KeyStats& st) -> std::optional<int>
+        {
+            if (st.pressMargin)
+                return *st.pressMargin;
+            if (st.closest)
+                return -std::max(0, *st.closest) - 1;
+            return std::nullopt;
+        };
+
+        for (size_t key = 0; key < m_Keys.size(); ++key)
+        {
+            if (m_Keys[key].bin >= count)
+                continue;
+            Bin& bin = bins[m_Keys[key].bin];
+            ++bin.keys;
+            if (IsNotPressed(key))
+                ++bin.notPressed;
+            if (key >= m_Health.keys.size())
+                continue;
+
+            const JudgedKey& judged = m_Health.keys[key];
+            const KeyStats&  st     = judged.stats;
+            if (judged.verdict == KeyVerdict::AtRisk)
+                ++bin.atRisk;
+            if (judged.verdict == KeyVerdict::Failing)
+                ++bin.failing;
+            if (st.restMargin &&
+                (!bin.nearestRest || *st.restMargin < *m_Health.keys[*bin.nearestRest].stats.restMargin))
+                bin.nearestRest = key;
+            if (const std::optional<int> score = pressScore(st);
+                score && (!bin.weakestPress || *score < *pressScore(m_Health.keys[*bin.weakestPress].stats)))
+                bin.weakestPress = key;
+        }
+
+        // Each header says what it is under the pointer.
+        struct Column
+        {
+            const char* name;
+            const char* tip;
+        };
+        const Column columns[] = {
+            { many ? "bin" : "", "The controller's calibration bins, as numbered on each key" },
+            { "threshold", "The level at which a key of this bin counts as pressed, set at power-up" },
+            { "at rest", "The bin's median level at rest, measured at power-up: the threshold is this plus the "
+                         "activation offset" },
+            { "keys", "How many keys the controller put in this bin" },
+            { "nearest at rest", "The key whose level at rest comes closest to the threshold, and how far it stays "
+                                 "from it: too close, it may type by itself" },
+            { "weakest press", "The key whose firmest press goes least far past the threshold: too little, presses "
+                               "may be missed" },
+            { "at risk", "Keys of this bin at risk: many in one bin point at its threshold rather than at the keys" },
+            { "failing", "Keys of this bin that never reach the threshold, or type by themselves" },
+            { "not pressed", "Keys of this bin not pressed yet: hover the number to see them on the board" },
+        };
+        constexpr int c_Columns = static_cast<int>(sizeof(columns) / sizeof(columns[0]));
+
+        ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, ImVec2(8 * u, 3 * u));
+        const ImGuiTableFlags flags =
+            ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerH | ImGuiTableFlags_SizingFixedFit | ImGuiTableFlags_ScrollY;
+        if (ImGui::BeginTable("bins", c_Columns, flags))
+        {
+            for (const Column& column : columns)
+                ImGui::TableSetupColumn(column.name);
+            ImGui::TableSetupScrollFreeze(0, 1);
+            ImGui::TableNextRow(ImGuiTableRowFlags_Headers);
+            for (int index = 0; index < c_Columns; ++index)
+            {
+                ImGui::TableSetColumnIndex(index);
+                ImGui::TableHeader(columns[index].name);
+                if (ImGui::IsItemHovered())
+                    ImGui::SetTooltip("%s", columns[index].tip);
+            }
+
+            const auto level = [](size_t bin, const std::vector<uint16_t>& levels)
+            {
+                if (bin < levels.size())
+                    ImGui::Text("%u", static_cast<unsigned>(levels[bin]));
+                else
+                    ColouredText(PanelColour::Muted, "-");
+            };
+            const auto tally = [](size_t value, std::optional<PanelColour> colour)
+            {
+                if (value == 0)
+                    ColouredText(PanelColour::Muted, "-");
+                else if (colour)
+                    ColouredText(*colour, "%zu", value);
+                else
+                    ImGui::Text("%zu", value);
+            };
+
+            for (size_t index = 0; index < bins.size(); ++index)
+            {
+                const Bin& bin = bins[index];
+                ImGui::PushID(static_cast<int>(index));
+                ImGui::TableNextRow(0, ImGui::GetTextLineHeight() + 4 * u);
+
+                // A bin no key is in, greyed (Rico, 2026-11-29): the firmware bins every controller
+                // position, so on the F77 -- 75 keys of 128 -- the positions without a switch, resting
+                // lowest, fill bin 0. Hovering it lights nothing.
+                const bool empty = bin.keys == 0;
+                if (empty)
+                    ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
+
+                // The row, hoverable across every column; the keycaps and the count drawn over it.
+                ImGui::TableNextColumn();
+                const std::string label = many ? std::to_string(index) : "one bin";
+                ImGui::Selectable(label.c_str(), false, ImGuiSelectableFlags_SpanAllColumns | ImGuiSelectableFlags_AllowOverlap);
+                bool hovered = ImGui::IsItemHovered();
+
+                ImGui::TableNextColumn();
+                level(index, m_Info.thresholds);
+                ImGui::TableNextColumn();
+                level(index, m_Info.referenceLevels);
+                ImGui::TableNextColumn();
+                ImGui::Text("%zu", bin.keys);
+
+                ImGui::TableNextColumn();
+                if (bin.nearestRest)
+                {
+                    DrawKeyChip(*bin.nearestRest, "rest");
+                    hovered = hovered || ImGui::IsItemHovered();
+                    ImGui::SameLine();
+                    const int margin = *m_Health.keys[*bin.nearestRest].stats.restMargin;
+                    if (margin < 0)
+                        ColouredText(PanelColour::Error, "%d past", -margin);
+                    else if (margin < m_SafeMargins.rest)
+                        ColouredText(PanelColour::Warning, "%d away", margin);
+                    else
+                        ImGui::Text("%d away", margin);
+                }
+                else
+                {
+                    ColouredText(PanelColour::Muted, "-");
+                }
+
+                ImGui::TableNextColumn();
+                if (bin.weakestPress)
+                {
+                    DrawKeyChip(*bin.weakestPress, "press");
+                    hovered = hovered || ImGui::IsItemHovered();
+                    ImGui::SameLine();
+                    const KeyStats& st = m_Health.keys[*bin.weakestPress].stats;
+                    if (st.pressMargin && *st.pressMargin < m_SafeMargins.press)
+                        ColouredText(PanelColour::Warning, "%d past", *st.pressMargin);
+                    else if (st.pressMargin)
+                        ImGui::Text("%d past", *st.pressMargin);
+                    else if (*st.closest <= 0)
+                        ColouredText(PanelColour::Error, "touched, never past");
+                    else
+                        ColouredText(PanelColour::Error, "%d short", *st.closest);
+                }
+                else
+                {
+                    ColouredText(PanelColour::Muted, "-");
+                }
+
+                ImGui::TableNextColumn();
+                tally(bin.atRisk, PanelColour::Warning);
+                ImGui::TableNextColumn();
+                tally(bin.failing, PanelColour::Error);
+                ImGui::TableNextColumn();
+                tally(bin.notPressed, std::nullopt);
+                if (bin.notPressed > 0 && ImGui::IsItemHovered())
+                {
+                    hovered              = true;
+                    m_HoveringNotPressed = true;
+                }
+
+                if (hovered && !empty)
+                    m_HoveredBin = static_cast<uint8_t>(index);
+                if (empty)
+                    ImGui::PopStyleColor();
+                ImGui::PopID();
+            }
+            ImGui::EndTable();
+        }
+        ImGui::PopStyleVar();
     }
 
     namespace
