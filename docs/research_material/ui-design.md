@@ -703,7 +703,8 @@ column 2 · connectors R3 C2 · bin 2"); the report writes it under the key's na
 details at the same time as the signal levels"). Mockup: [ui-design/bin-map.html](ui-design/bin-map.html),
 levels simulated by the firmware's own binning (`common.c`: keys sorted by their level at rest at
 power-up, cut into equal bins, each threshold its median plus the activation offset, then each key to
-the nearest median). Built the same day:
+the nearest median). Built the same day, and seen working on Rico's F77 -- a round of presses, bin 0
+greyed:
 
 - **A third tab, Bin map**, after Keys and Whole board (`ListTab::BinMap`): a hover zone in the first
   line was weighed first; a tab has room.
