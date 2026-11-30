@@ -257,8 +257,9 @@ the key test through the controller -- waits for a tester who has one.
 the pause in the background, a maximized window kept on its display, the web page's failure messages
 -- most of it answers to the Leyden Jar tester's fifth round. To ask with it: that tester, items 23
 (which renderer on Windows 10) and 29 (does he run maximized), and his view of the one-page
-Diagnostics (25, 31, 32); the macOS tester, 13 (the blur) and 14 (Orion), still unanswered; the user
-of item 12, whether the definition tooltip answers him.
+Diagnostics (25, 31, 32). The macOS tester's 13 (the blur) and 14 (Orion) and item 12's user stay
+unanswered and are **not asked again** (Rico, 2026-11-30: no messages to testers who did not answer
+the last ones) -- their answers wait for them to come back.
 
 **Before**: `0.1.0-test.8` (2026-11-16), with the web build: the Keychron Switches section, the
 host layout in the header, international keycodes, the key test on Switches, Signal levels' coupling
