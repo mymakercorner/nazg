@@ -137,6 +137,10 @@ namespace nazg
         // scale again does nothing (ui-design.md, "Open points").
         void OnDisplayScaleChanged(float scale);
 
+        // Whether the window is in front -- it has the keyboard, and is not minimized -- every pass of
+        // the frame loop, before BeforeFrame(): it tells the sections (Section::InBackground()).
+        void OnInFront(bool inFront) { m_InFront = inFront; }
+
         // The file dialogs' answers: the files to import; where to export, none when cancelled.
         void OnImportChosen(std::vector<std::string> paths);
         void OnExportChosen(std::optional<std::string> path);
@@ -342,6 +346,7 @@ namespace nazg
         bool                  m_QuitWaiting           = false;   // asked, waiting for the board to be left
         bool                  m_ControllersWatched    = false;   // PlatformServices::watchGameControllers, last said
         bool                  m_KeyboardTaken         = false;   // PlatformServices::takeKeyboard, last said
+        bool                  m_InFront               = true;    // OnInFront(), last said
 
         // "Export definition...": the bytes are taken when Export is clicked -- a user
         // definition's stored file, the official one out of the bundle, or what a Vial board

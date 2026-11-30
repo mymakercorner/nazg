@@ -117,17 +117,23 @@ exists, where, and how far it has been proven.
     layer shown -- picked in the strip, or while a key is held the layer it comes from, its entry
     violet -- the choice at the strip's end remembered in `settings.json`, per user (Rico, 2026-11-16;
     ui-design.md, "The key test"; `model/NazgHostKeys.*`); first and started when shown, and wiring.
+    A key hovered in the live test says its name, row and column. On a Leyden Jar board (2026-11-30, seen
+    working on the F77) the switches are the controller's scan of QMK's matrix, locked or not, key output
+    off while they are read -- only there: every other board keeps typing.
   - **Diagnostics** (Tools, every board answering the Leyden Jar's probe; `ui/NazgDiagnosticsSection.*`)
-    -- Key presses (now and seen; the board, QMK's matrix or the controller's), Signal levels (the
-    keys at risk judged by `model/NazgKeyHealth.*`: verdicts on the board, bars, the whole board as
-    dots, the Bin map -- the calibration one row per bin, full width (2026-11-29, seen working on Rico's F77) -- a
-    key's last presses; the key pressed followed in large type; the threshold margins and
-    the numbers under each key's name, always -- no Levels button since 2026-11-17 -- for everyone; opening as last
-    left, kept in `settings.json`, at first on Signal levels, the Leyden Jar tool's view); its Device page went to the
-    Device section (2026-11-29). Key output off while it shows: on again is the
-    channel's farewell, written whenever the board closes, the transport's shutdown included. Each
-    reading is one request series on the transport's worker, not a frame per round trip. A polling
-    section holds nothing back (`Section::IsPolling()`): App's `WhenBoardIdle()` stops it first.
+    -- one page, no strip (2026-11-30): Signal levels (the keys at risk judged by
+    `model/NazgKeyHealth.*`: verdicts on the board, bars, the whole board as dots, the Bin map --
+    the calibration one row per bin, full width (2026-11-29, seen working on Rico's F77) -- a key's
+    last presses; the key pressed followed in large type; the threshold margins and the numbers
+    under each key's name, always -- no Levels button since 2026-11-17 -- for everyone, the Leyden
+    Jar tool's view); its Device page went to the Device section (2026-11-29), its Key presses to
+    the key test (2026-11-30; tester-feedback.md, 25 and 31). Key output off while it shows: on
+    again is the channel's farewell, written whenever the board closes, the transport's shutdown
+    included. Both it and the key test close the board while Nazg is in the background or minimized
+    (`Section::InBackground()`), the keyboard typing again, and open it when Nazg is back, the
+    readings kept. Each reading is one request series on the transport's worker, not a frame per
+    round trip. A polling section holds nothing back (`Section::IsPolling()`): App's
+    `WhenBoardIdle()` stops it first.
   - **Device** (Tools, every board; `ui/NazgDeviceSection.*`) -- the information first, read once: Vial's
     or VIA's (which definition) and USB's, a Leyden Jar controller's beside them; then the buttons in one
     row, each explained in its tooltip: enter the bootloader where the firmware has the command (a

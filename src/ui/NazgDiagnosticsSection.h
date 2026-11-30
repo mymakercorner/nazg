@@ -6,32 +6,31 @@
 // Tool does, inside Nazg. The two mockups settle every detail: ui-design/diagnostics-section.html
 // (the modes, Device, Key presses) and ui-design/key-health.html (Signal levels).
 //
-// Three modes in the strip, Signal levels first, opening as last left -- at first on Signal levels, the
-// Leyden Jar Diagnostic Tool's Level Monitor, which is what its owners come for (Rico, 2026-11-17;
-// tester-feedback.md, 24; before, Key presses, first in the strip):
+// One page, no strip: Signal levels, the Leyden Jar Diagnostic Tool's Level Monitor, which is what its
+// owners come for -- which keys may not be recognised, now and then or at all: the board coloured by
+// verdict, the keys to look at as bars, the whole board as one dot per key or the controller's
+// calibration one row per bin (the Bin map), a key's last presses side by side (model/NazgKeyHealth.h);
+// the threshold margins the verdicts are judged by, and the tool's numbers on every key under its
+// name -- max, now, min and the bin -- always (Rico, 2026-11-17; tester-feedback.md, 25). All of it
+// without Advanced tools: Diagnostics is an expert's section itself (Rico, 2026-10-17).
 //
-//   - Signal levels: which keys may not be recognised, now and then or at all -- the board coloured
-//     by verdict, the keys to look at as bars, the whole board as one dot per key or the controller's calibration one row per bin (the Bin map), a key's last
-//     presses side by side (model/NazgKeyHealth.h); the threshold margins the verdicts are judged by,
-//     and the tool's numbers on every key under its name -- max, now, min and the bin -- always: the
-//     Levels button that switched them is gone (Rico, 2026-11-17; tester-feedback.md, 25). All of it
-//     without Advanced tools: Diagnostics is an expert's section itself (Rico, 2026-10-17);
-//   - Key presses: the keys down now, and every key seen since the mode opened, counted -- on the
-//     board, QMK's matrix or the controller's, the choice on the panel's first line.
+// Key presses, a second page until 2026-11-30, is the key test's: Matrix tests a Leyden Jar board's
+// switches through the same scan (ui/NazgMatrixView.h; Rico, tester-feedback.md, 25 and 31). The
+// controller's information, Enter bootloader and Erase EEPROM, a page until 2026-11-29, are the Device
+// section's (ui/NazgDeviceSection.h; tester-feedback.md, 26).
 //
-// The controller's information, Enter bootloader and Erase EEPROM, a third mode until 2026-11-29, are
-// the Device section's (ui/NazgDeviceSection.h; Rico, tester-feedback.md, 26).
-//
-// Key output is off for as long as the section shows, every mode: the keys pressed while testing
-// send nothing to the computer. The firmware keeps it in RAM; on again is the channel's farewell
+// Key output is off for as long as the section shows: the keys pressed while testing send nothing to
+// the computer. The firmware keeps it in RAM; on again is the channel's farewell
 // (leydenjar::Protocol::TurnKeyOutputOffUntilClosed()), so every path that closes the board turns
 // it on -- another section, Settings, another board, a reload, quitting, the transport's shutdown.
+// While Nazg is in the background the board is closed too, the keyboard typing again in the window in
+// front, and opened again when Nazg is back, the readings kept (Rico, 2026-11-30).
 //
-// The board stays open while the section shows, and a mode polling asks again as soon as its last
-// reading is back -- no fixed rate: a level reading is the firmware's sweep, 136 ms, then a read
-// per controller column; a scan and its rows some 20 ms. Each reading goes to the transport as one
-// series (DeviceChannel::RequestSeries()), so it takes the board's time and not one frame per
-// round trip. Polling holds nothing back (Section::IsPolling()): leaving stops it.
+// The board stays open while the section shows, and asks again as soon as its last reading is back
+// -- no fixed rate: a level reading is the firmware's sweep, 136 ms, then a read per controller
+// column. Each reading goes to the transport as one series (DeviceChannel::RequestSeries()), so it
+// takes the board's time and not one frame per round trip. Polling holds nothing back
+// (Section::IsPolling()): leaving stops it.
 //
 // A controller wired to no matrix -- every threshold at the firmware's sentinel -- is said in one
 // sentence in both monitors, the board plain.
@@ -69,7 +68,6 @@ namespace nazg
                            const Keyboard&             keyboard,
                            const LegendSettings&       legends,
                            SafeMargins&                safeMargins,
-                           std::string&                page,
                            DeviceIdentity              identity,
                            const std::vector<uint8_t>& definition,
                            std::string_view            appVersion);
@@ -80,9 +78,6 @@ namespace nazg
         [[nodiscard]] std::string_view Name() const override { return "Diagnostics"; }
         [[nodiscard]] Icon             ColumnIcon() const override { return Icon::Activity; }
         [[nodiscard]] SectionGroup     Group() const override { return SectionGroup::Tools; }
-
-        [[nodiscard]] Strip DescribeStrip() const override;
-        void                OnStripChosen(size_t entry) override;
 
         void DescribeBoard(BoardDescription& board) override;
         void OnBoardEvents(const BoardDescription& board, const BoardEvents& events) override;
@@ -95,22 +90,17 @@ namespace nazg
         // Stops polling once the reading in flight is back, and closes the board: key output on.
         void WhileHidden() override;
 
+        // Closes the board in the background, key output on; DescribeBoard() opens it again in front.
+        void InBackground(bool inBackground) override;
+
         // Save report...: Signal levels as one HTML file (report/NazgDiagnosticsReport.h).
         [[nodiscard]] std::optional<FileToSave> TakeFileToSave() override { return std::exchange(m_FileToSave, std::nullopt); }
 
     private:
-        // In the strip's order: Signal levels first (Rico, 2026-11-17).
-        enum class Mode
-        {
-            SignalLevels,
-            KeyPresses,
-        };
-
-        // What the board region draws: the definition's keys, or a plain grid of a matrix.
+        // What the board region draws: the definition's keys, or the controller's connectors as a grid.
         enum class View
         {
             Board,
-            QmkMatrix,
             Controller,
         };
 
@@ -160,9 +150,8 @@ namespace nazg
         [[nodiscard]] std::optional<size_t> KeyAt(uint8_t row, uint8_t column) const;
         [[nodiscard]] std::optional<size_t> KeyAtController(uint8_t column, uint8_t row) const;
 
-        // The board region: the definition's keys, or a matrix as a grid with its rulers.
-        void DescribeGrid(BoardDescription& board, bool controller);
-        void DescribeKeyPresses(BoardDescription& board);
+        // The board region: the definition's keys, or the controller's connectors as a grid with its rulers.
+        void DescribeGrid(BoardDescription& board);
         void DescribeLevels(BoardDescription& board);
         [[nodiscard]] std::optional<size_t> KeyOf(const BoardKey& key) const;
 
@@ -172,16 +161,13 @@ namespace nazg
         void       Fail(std::string message);
         void       Close();
 
-        void AddKeyPresses(const std::vector<uint32_t>& rows);
-        void AddControllerPresses(const std::vector<uint8_t>& columns);
         void AddLevels(const std::vector<std::vector<uint16_t>>& levels);
         void Judge();
         void ClearReadings();
 
-        // The panel, by mode.
+        // The panel.
         void DrawKeyOutputLine();
         void DrawUnconnected(const char* title, const char* what);
-        void DrawKeyPressesPanel();
         void DrawLevelsPanel();
         void DrawSummary();
         void DrawKeyList();
@@ -227,10 +213,9 @@ namespace nazg
         };
         std::vector<Shape> m_Shapes;
 
-        std::string& m_Page;                  // the setting: the mode as last left, by id
-        Mode m_Mode         = Mode::SignalLevels;
-        View m_View          = View::Board;   // Signal levels has no QMK matrix: it shows the board there
-        bool m_HiddenThisFrame = false;       // WhileHidden() was called: nothing starts this frame
+        View m_View            = View::Board;
+        bool m_HiddenThisFrame = false;   // WhileHidden() was called: nothing starts this frame
+        bool m_Away            = false;   // Nazg in the background: the board closed, the keyboard typing
 
         // The board, open while the section shows.
         Link                            m_Link = Link::Closed;
@@ -246,13 +231,7 @@ namespace nazg
         std::vector<Key>     m_Keys;
         std::vector<uint8_t> m_KeysSelection;   // the layout options m_Keys were found for
 
-        // Key presses: by QMK's matrix row, bit n column n; by controller column, bit n row n.
-        std::vector<uint32_t> m_PressedNow;
-        std::vector<uint32_t> m_Seen;
-        std::vector<uint8_t>  m_ControllerNow;
-        std::vector<uint8_t>  m_ControllerSeen;
-
-        // Signal levels: every reading since the mode opened, by controller position
+        // Signal levels: every reading since the section opened, by controller position
         // ([column * rows + row]), and when each came.
         std::vector<std::vector<uint16_t>> m_Traces;
         std::vector<ToolLevels>            m_Tool;

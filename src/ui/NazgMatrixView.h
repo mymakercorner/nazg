@@ -30,6 +30,18 @@
 //   stops -- so meanwhile nothing else may talk to the board: HID hands every open handle a copy
 //   of each reply, and one left idle would read a stale one next.
 //
+//   A Leyden Jar board (Rico, 2026-11-30; ui-design.md, "The key test", end; mockup
+//   ui-design/key-test-switches.html) has its switches read through the controller's own scan of
+//   QMK's matrix, which answers locked, so there is no lock to ask and no first press to wait for --
+//   and with key output off while the board is open for them: on again is the channel's farewell
+//   (leydenjar::Protocol::TurnKeyOutputOffUntilClosed()), so the computer's keys, Wiring, another
+//   section, another board and quitting all turn it on. While Nazg is in the background the board is
+//   closed, the keyboard typing again; it opens again when Nazg is back, what was seen kept. Every
+//   other board keeps typing while its switches are tested, and does not pause.
+//
+// A key hovered in the live test says its name and QMK's row and column in a tooltip, on every
+// board (Rico, 2026-11-30) -- nothing lights with it: the live test keeps no hover.
+//
 // The test stops once another section is shown, or when Nazg needs the board -- WhileHidden() --
 // and starts again, on the test chosen last, when the view shows again; its polling holds the
 // header's board menu back no more than the diagnostics' does (IsPolling()).
@@ -71,7 +83,7 @@ namespace nazg
         // computer's keys the layer shown.
         // `legends` is the legends' settings; `onSwitches` the test chosen last, the setting, set
         // here when the user picks the other. The transport, the keyboard and the settings
-        // outlive the view.
+        // outlive the view. A Leyden Jar board is told by `keyboard`'s report.
         MatrixView(HidTransport&         transport,
                    std::string           path,
                    bool                  isVial,
@@ -106,6 +118,9 @@ namespace nazg
         // Stops the live test once its request is back: the next section, or whatever Nazg does with
         // the board next, must have it. Nothing starts in the frame it is called in.
         void WhileHidden() override;
+
+        // A Leyden Jar board's switches: the board closed in the background, its keys typing again.
+        void InBackground(bool inBackground) override;
 
         // The live test is reading the board. Its keys then type into Nazg, so none of them
         // may drive the UI -- the caller turns keyboard navigation off.
@@ -173,6 +188,9 @@ namespace nazg
 
         void DrawLivePanel();
 
+        // A Leyden Jar board's switches: the controller's scan, key output off, paused in the background.
+        [[nodiscard]] bool ReadsLeydenJar() const noexcept { return m_Keyboard.report.isLeydenJar; }
+
         HidTransport&         m_Transport;
         std::string           m_Path;
         bool                  m_IsVial;
@@ -196,6 +214,8 @@ namespace nazg
         MatrixLive                      m_Readings;
         Task<void>                      m_Request;
         double                          m_LastPoll = 0.0;   // ImGui::GetTime() of the last poll sent
+        uint8_t                         m_LeydenJarRows = 0;   // QMK's rows the controller scans, at most the definition's
+        bool                            m_Away          = false;   // a Leyden Jar board, Nazg in the background: closed
 
         Method      m_Method = Method::Computer;
         std::string m_Why;               // why the computer's keys when not chosen: "The board is locked..."

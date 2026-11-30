@@ -741,6 +741,11 @@ namespace nazg
         // Even while minimized: transport work would stall otherwise.
         m_Transport.Pump();
 
+        // In the background or minimized, every section is told -- even minimized, when no frame is
+        // drawn: a Leyden Jar board's key output must come back on (Section::InBackground()).
+        for (const auto& section : m_Board.sections)
+            section->InBackground(!m_InFront);
+
         // Paths an earlier build remembered, read with the settings: imported once, then dropped
         // from them. Kept if there is no library.
         if (!m_Settings.legacyViaDefinitions.empty() && m_Library.library)
@@ -1415,7 +1420,6 @@ namespace nazg
                                           m_Board.lock,
                                           m_Settings.advancedTools,
                                           m_SafeMargins,
-                                          m_Settings.diagnosticsPage,
                                           m_Settings.moveToNextKey,
                                           m_Settings.hostLayoutChosen,
                                           m_Board.exportable,

@@ -151,6 +151,12 @@ namespace nazg
         // keep the board open. Called in a frame, DescribeBoard() in that frame starts nothing.
         virtual void WhileHidden() {}
 
+        // Every pass of the frame loop, minimized too, before the frame: whether Nazg is in the background
+        // -- another window in front, or minimized. A Leyden Jar board's key output, off while the key test
+        // or the diagnostics read it, must come back on then, so the keyboard types in the window in front
+        // (Rico, 2026-11-30): those close the board here, and open it again in front.
+        virtual void InBackground(bool /*inBackground*/) {}
+
         // A key of the computer's, pressed or released, as USB numbers it (model/NazgHostKeys.h):
         // every one, to every section, each acting on it only while it listens -- the matrix view's
         // live test, Keymap's Press a key.

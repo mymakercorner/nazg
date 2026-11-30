@@ -760,7 +760,7 @@ On every board, in **Tools**: the board's wiring and a key test. The strip has *
 **Live test** starts as soon as the section shows. **Press every key once**: each turns green when
 seen, with a count. A row or column label turns green once all its keys are seen. One that stays
 grey points at that trace. A key lighting without being pressed points at ghosting, or a missing
-diode. **Start over** clears it.
+diode. **Start over** clears it. Hover a key for its name, row and column.
 
 **What is tested is your choice**, at the strip's end: **Switches**, at first, or **Computer's
 keys**. Nazg remembers the one you pick for the next time. The panel's first line always says
@@ -798,7 +798,12 @@ which. Each test keeps what it has seen, so you can go from one to the other and
     why -- on a locked Vial board, click **Locked** in the header. Switches is greyed out once the
     board is known not to report them. Your choice stays Switches for the next board.
 
-While either test runs, the board types into Nazg, so keyboard navigation is off.
+    On a keyboard with a **Leyden Jar controller** the controller reports the switches itself,
+    locked or not, and **the keyboard types nothing while they are tested** -- the panel says so. It
+    types again as soon as you choose Computer's keys or Wiring, or leave Matrix. In another window
+    it types too: the test pauses while Nazg is in the background, and goes on when you come back.
+
+While either test runs, the keys you press may type into Nazg, so keyboard navigation is off.
 
 ![Wiring: G pinned, its row 3 in blue and its column 8 in pink](user-manual/matrix-wiring.png)
 
@@ -814,42 +819,37 @@ for it, then check them with Live test on Switches.
 ### Diagnostics
 
 *Only on keyboards with a Leyden Jar controller* (Model F and Beam Spring replacements). Opening
-it turns the keyboard's typing off, and it comes back on when you leave. It opens where you left it,
-even after Nazg is closed -- the first time on Signal levels, as the Leyden Jar Diagnostic Tool's
-Level Monitor. The strip has:
+it turns the keyboard's typing off; it comes back on when you leave, and while Nazg is in the
+background, so you can type in another window. To test the switches one by one, use Matrix's Live
+test on Switches.
 
-- **Signal levels**: each key's readings against its threshold, and Nazg's verdict on the keys at
-  risk: keys that may type by themselves, or may miss presses. Click a key for its levels and last
-  presses. **The key you press is followed**: it is selected, so its last presses show, and its
-  name and numbers -- the reading now, its highest and lowest, its threshold and bin -- appear in
-  large type under the panel's first line, with its readings on one scale, while you hold it and
-  after. **Click a key**, on the board or in the list, to see one you cannot press; the next key
-  you press takes its place. **Every key shows its numbers** under its name: the reading now in bold
-  with the highest beside it, the bin with the lowest; a sample key on the panel's first line says
-  which is which.
-  **Press each key twice**, alone -- until you have, the key's outline pulses and its line says so: from
-  its second press, the keys its press moves are outlined in
-  dashes on the board -- grey when they stay safe, orange when the press brings one close to its
-  threshold, red when it takes one past, which may type by itself. A key moved that way is listed
-  with why, and under its presses a line per key moving it shows how far.
-  **Save report...**, beside Clear, writes Signal levels as one web page to keep or send: the
-  keyboard, every key's levels and why, the board and the controller's connectors, and every reading
-  since Clear inside it. It opens in any browser, with nothing to install; click a key there as in
-  Nazg. Some company mail refuses web pages as attachments: zip it, or share a link to it.
-  **Bin map**, beside Keys and Whole board, shows the controller's calibration, one row per bin: at
-  power-up the controller sorts the keys by their level at rest into bins, each with its own
-  threshold. Each row gives the bin's threshold and level at rest, its number of keys, the key
-  resting nearest the threshold and the weakest press, with how far, and how many of its keys are at
-  risk, failing or not pressed yet. Hover a row to see its keys on the board, or its "not pressed"
-  number to see just those; hover a column's name for what it means. When the keys at risk gather in
-  one bin, its threshold rather than the keys is likely to blame.
+**Signal levels**, as the Leyden Jar Diagnostic Tool's Level Monitor, shows each key's readings
+against its threshold, and Nazg's verdict on the keys at risk: keys that may type by themselves, or
+may miss presses. Click a key for its levels and last presses. **The key you press is followed**: it
+is selected, so its last presses show, and its name and numbers -- the reading now, its highest and
+lowest, its threshold and bin -- appear in large type under the panel's first line, with its
+readings on one scale, while you hold it and after. **Click a key**, on the board or in the list, to
+see one you cannot press; the next key you press takes its place. **Every key shows its numbers**
+under its name: the reading now in bold with the highest beside it, the bin with the lowest; a
+sample key on the panel's first line says which is which.
+**Press each key twice**, alone -- until you have, the key's outline pulses and its line says so: from
+its second press, the keys its press moves are outlined in
+dashes on the board -- grey when they stay safe, orange when the press brings one close to its
+threshold, red when it takes one past, which may type by itself. A key moved that way is listed
+with why, and under its presses a line per key moving it shows how far.
+**Save report...**, beside Clear, writes Signal levels as one web page to keep or send: the
+keyboard, every key's levels and why, the board and the controller's connectors, and every reading
+since Clear inside it. It opens in any browser, with nothing to install; click a key there as in
+Nazg. Some company mail refuses web pages as attachments: zip it, or share a link to it.
+**Bin map**, beside Keys and Whole board, shows the controller's calibration, one row per bin: at
+power-up the controller sorts the keys by their level at rest into bins, each with its own
+threshold. Each row gives the bin's threshold and level at rest, its number of keys, the key
+resting nearest the threshold and the weakest press, with how far, and how many of its keys are at
+risk, failing or not pressed yet. Hover a row to see its keys on the board, or its "not pressed"
+number to see just those; hover a column's name for what it means. When the keys at risk gather in
+one bin, its threshold rather than the keys is likely to blame.
 
-    ![Signal levels: 28 keys good, F selected](user-manual/diagnostics-signal-levels.png)
-
-- **Key presses**: what is pressed now, and every key seen pressed, from the board, QMK's matrix
-  or the controller. QMK's matrix and the controller are two separate reads of the same switches:
-  on a healthy board they look the same, and a key lit in one and not the other points at the
-  mapping between the controller's connectors and QMK's rows and columns.
+![Signal levels: 28 keys good, F selected](user-manual/diagnostics-signal-levels.png)
 
 ---
 

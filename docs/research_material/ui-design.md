@@ -3517,6 +3517,26 @@ its second round.
   key's hold depends on the firmware's tap-hold decision, and `TG`, `TO`, `DF` on a state Nazg did not
   see set. The layer already shows at the first key received under Fn, and the strip shows it before.
 
+**Proposed** (Rico, 2026-11-30; tester-feedback.md, 25 and 31), mockup
+[ui-design/key-test-switches.html](ui-design/key-test-switches.html), nothing built: on a Leyden Jar
+board *Switches* read QMK's matrix through the Leyden Jar's own scan (`ReadLogicalMatrix`) -- answered
+locked, so the F77 locked tests its switches -- with key output off while the board is open for them,
+on again by the channel's farewell as in Diagnostics; **Key presses leaves Diagnostics**, which keeps
+Signal levels alone. Settled before the mockup: a **tooltip** on a hovered key in the live test, every
+board -- its name and QMK's row and column only, the controller's connectors left to Signal levels;
+the test **stops while Nazg is in the background**, the keyboard typing again, and Diagnostics does the
+same. Lost: QMK's matrix and the controller's read side by side for one press (item 7). Chosen in the
+mockup (Rico, 2026-11-30): key output off said on its own line, in the warning's colour, under the
+method's two; the tooltip "D · row 2, column 3"; Diagnostics with no strip. **Only a Leyden Jar board
+turns key output off** (Rico): on every other board the switches test leaves the keys typing, as before,
+and does not pause in the background. **Built** 2026-11-30 (`NazgMatrixView.*`,
+`NazgDiagnosticsSection.*`; the background, minimized too, told by the shell through
+`Section::InBackground()`) -- seen working on the F77 (Rico, 2026-11-30): the switches tested
+locked, key output off, the keyboard typing in another window and while Nazg is minimized. The pause
+failed at first: ImGui's `io.AppFocusLost` lasts one frame, and minimized no frame runs.
+Diagnostics' page setting (`tools.diagnostics.page`) went with its strip, an older file's key kept
+unread.
+
 ### What the definition says about its matrix
 
 Nothing here prevents anything: every definition loads and draws as before. The matrix view

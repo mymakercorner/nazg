@@ -32,14 +32,6 @@ namespace nazg
         // inside (ui-design.md, "Plugins", "Room": the panel keeps one height).
         constexpr float c_ListMinHeight = 150.0f;
 
-        // In Mode's order, the strip's. Device went to the Device section (Rico, 2026-11-29;
-        // tester-feedback.md, 26).
-        const char* const c_ModeNames[] = { "Signal levels", "Key presses" };
-
-        // The modes as settings.json keeps them; an id not among them is Signal levels -- "device",
-        // kept by a build before 0.1.0-test.9, too.
-        const char* const c_ModeIds[] = { "signalLevels", "keyPresses" };
-
         // The mockups' sizes are at a 13 px font: everything drawn scales with the interface's.
         float Unit()
         {
@@ -210,16 +202,11 @@ namespace nazg
 
     DiagnosticsSection::DiagnosticsSection(HidTransport& transport, std::string path, const Keyboard& keyboard,
                                            const LegendSettings& legends, SafeMargins& safeMargins,
-                                           std::string& page, DeviceIdentity identity,
-                                           const std::vector<uint8_t>& definition, std::string_view appVersion)
+                                           DeviceIdentity identity, const std::vector<uint8_t>& definition,
+                                           std::string_view appVersion)
         : m_Transport(transport), m_Path(std::move(path)), m_Keyboard(keyboard), m_Legends(legends),
-          m_SafeMargins(safeMargins), m_Identity(std::move(identity)), m_Definition(definition), m_AppVersion(appVersion),
-          m_Page(page)
+          m_SafeMargins(safeMargins), m_Identity(std::move(identity)), m_Definition(definition), m_AppVersion(appVersion)
     {
-        // Opened as last left (tester-feedback.md, 24).
-        for (size_t mode = 0; mode < std::size(c_ModeIds); ++mode)
-            if (m_Page == c_ModeIds[mode])
-                m_Mode = static_cast<Mode>(mode);
     }
 
     // Save report...: Signal levels as one HTML file (report/NazgDiagnosticsReport.h), every reading
@@ -279,27 +266,6 @@ namespace nazg
                                    std::string("leyden-jar-report-") + day + ".html", "Diagnostics report", "html" };
     }
 
-    // --- The strip --------------------------------------------------------------------------------
-
-    Strip DiagnosticsSection::DescribeStrip() const
-    {
-        Strip strip;
-        strip.label   = "Diagnostics";
-        strip.entries = { c_ModeNames[0], c_ModeNames[1] };
-        strip.chosen  = static_cast<size_t>(m_Mode);
-        return strip;
-    }
-
-    void DiagnosticsSection::OnStripChosen(size_t entry)
-    {
-        m_Mode = static_cast<Mode>(std::min<size_t>(entry, 1));
-        m_Page = c_ModeIds[static_cast<size_t>(m_Mode)];
-
-        // Chosen again after a failure: tried again.
-        if (m_Link == Link::Failed)
-            m_Link = Link::Closed;
-    }
-
     // --- The board's link -----------------------------------------------------------------------
 
     bool DiagnosticsSection::IsRequesting() const
@@ -329,6 +295,20 @@ namespace nazg
         if (m_Link == Link::Failed)
             m_Link = Link::Closed;   // tried again when shown
         if (m_Link == Link::Open || m_Link == Link::Opening)
+        {
+            m_StopPolling = true;
+            if (!IsRequesting())
+                Close();
+        }
+    }
+
+    // Nazg in the background: the board closed once its reading is back, so the keyboard types again in
+    // the window in front (Rico, 2026-11-30); DescribeBoard() opens it again when Nazg is back, the
+    // readings kept. Called minimized too.
+    void DiagnosticsSection::InBackground(bool inBackground)
+    {
+        m_Away = inBackground;
+        if (m_Away && (m_Link == Link::Open || m_Link == Link::Opening))
         {
             m_StopPolling = true;
             if (!IsRequesting())
@@ -383,10 +363,6 @@ namespace nazg
                 const size_t positions = size_t{ details.controllerColumns } * details.controllerRows;
                 m_Traces.assign(positions, {});
                 m_Tool.assign(positions, {});
-                m_PressedNow.assign(details.logicalRows, 0);
-                m_Seen.assign(details.logicalRows, 0);
-                m_ControllerNow.assign(details.controllerColumns, 0);
-                m_ControllerSeen.assign(details.controllerColumns, 0);
                 m_Keys.clear();   // found again, wired
             }
 
@@ -403,7 +379,7 @@ namespace nazg
     }
 
     // Each reading asked as soon as the last one is back, as the Leyden Jar tool does -- no fixed
-    // rate -- until the section is hidden or the mode no longer polls.
+    // rate -- until the section is hidden or Nazg goes to the background.
     Task<void> DiagnosticsSection::Poll()
     {
         try
@@ -412,14 +388,7 @@ namespace nazg
             const leydenjar::Details& details = m_Info.details;
 
             while (!m_StopPolling)
-            {
-                if (m_Mode == Mode::SignalLevels)
-                    AddLevels(co_await protocol.ReadLevels(details.controllerColumns, details.controllerRows));
-                else if (m_View == View::Controller)
-                    AddControllerPresses(co_await protocol.ReadControllerMatrix(details.controllerColumns));
-                else
-                    AddKeyPresses(co_await protocol.ReadLogicalMatrix(details.logicalRows));
-            }
+                AddLevels(co_await protocol.ReadLevels(details.controllerColumns, details.controllerRows));
         }
         catch (const std::exception& failure)
         {
@@ -432,57 +401,6 @@ namespace nazg
     }
 
     // --- The readings -----------------------------------------------------------------------------
-
-    void DiagnosticsSection::AddKeyPresses(const std::vector<uint32_t>& rows)
-    {
-        const leydenjar::MatrixMapping& mapping = m_Info.mapping;
-        std::fill(m_ControllerNow.begin(), m_ControllerNow.end(), uint8_t{ 0 });
-
-        for (size_t row = 0; row < rows.size() && row < m_PressedNow.size(); ++row)
-        {
-            m_PressedNow[row] = rows[row];
-            m_Seen[row] |= rows[row];
-
-            // The same keys on the controller's grid.
-            for (size_t column = 0; column < 32 && column < mapping.columns.size(); ++column)
-                if ((rows[row] >> column & 1u) != 0 && row < mapping.rows.size() &&
-                    mapping.columns[column] < m_ControllerNow.size() && mapping.rows[row] < 8)
-                {
-                    m_ControllerNow[mapping.columns[column]] |= static_cast<uint8_t>(1u << mapping.rows[row]);
-                    m_ControllerSeen[mapping.columns[column]] |= static_cast<uint8_t>(1u << mapping.rows[row]);
-                }
-        }
-    }
-
-    // The comparators' bits as they come: set for a level above the threshold -- pressed on a Model
-    // F, released on a Beam Spring.
-    void DiagnosticsSection::AddControllerPresses(const std::vector<uint8_t>& columns)
-    {
-        const bool                      beamSpring = m_Scale.direction < 0;
-        const uint8_t                   rowsMask   = static_cast<uint8_t>((1u << m_Info.details.controllerRows) - 1u);
-        const leydenjar::MatrixMapping& mapping    = m_Info.mapping;
-
-        for (size_t column = 0; column < columns.size() && column < m_ControllerNow.size(); ++column)
-        {
-            m_ControllerNow[column] = static_cast<uint8_t>((beamSpring ? ~columns[column] : columns[column]) & rowsMask);
-            m_ControllerSeen[column] |= m_ControllerNow[column];
-        }
-
-        // The same keys in QMK's matrix.
-        std::fill(m_PressedNow.begin(), m_PressedNow.end(), 0u);
-        for (size_t row = 0; row < m_PressedNow.size() && row < mapping.rows.size(); ++row)
-            for (size_t column = 0; column < mapping.columns.size() && column < 32; ++column)
-            {
-                const uint8_t controllerColumn = mapping.columns[column];
-                const uint8_t controllerRow    = mapping.rows[row];
-                if (controllerColumn < m_ControllerNow.size() && controllerRow < 8 &&
-                    (m_ControllerNow[controllerColumn] >> controllerRow & 1u) != 0)
-                {
-                    m_PressedNow[row] |= 1u << column;
-                    m_Seen[row] |= 1u << column;
-                }
-            }
-    }
 
     void DiagnosticsSection::AddLevels(const std::vector<std::vector<uint16_t>>& levels)
     {
@@ -655,8 +573,8 @@ namespace nazg
 
     void DiagnosticsSection::DescribeBoard(BoardDescription& board)
     {
-        // Nothing starts in a frame Nazg told the section to stop in.
-        if (!std::exchange(m_HiddenThisFrame, false))
+        // Nothing starts in a frame Nazg told the section to stop in, nor in the background.
+        if (!std::exchange(m_HiddenThisFrame, false) && !m_Away)
         {
             if (m_Link == Link::Closed)
             {
@@ -675,18 +593,13 @@ namespace nazg
             FindKeys(board);
 
         // Judged again with new readings, at most twice a second, and at once with new margins.
-        if (m_Mode == Mode::SignalLevels && !m_ReadingTimes.empty() &&
+        if (!m_ReadingTimes.empty() &&
             ((m_ReadingTimes.size() > m_JudgedReadings &&
               (m_JudgedReadings == 0 || ImGui::GetTime() - m_JudgedAt >= c_JudgeInterval)) ||
              m_JudgedMargins != m_SafeMargins))
             Judge();
 
-        // Signal levels has the board and the controller; Key presses QMK's matrix too.
-        View view = m_View;
-        if (m_Mode == Mode::SignalLevels && view == View::QmkMatrix)
-            view = View::Board;
-
-        if (view == View::Board)
+        if (m_View == View::Board)
         {
             m_BoardKeys.clear();
             for (const BoardKey& key : board.keys)
@@ -694,25 +607,20 @@ namespace nazg
         }
         else
         {
-            DescribeGrid(board, view == View::Controller);
+            DescribeGrid(board);
         }
 
-        if (IsUnconnected())
-            return;
-        if (m_Mode == Mode::KeyPresses)
-            DescribeKeyPresses(board);
-        else
+        if (!IsUnconnected())
             DescribeLevels(board);
     }
 
-    // A matrix as a plain grid: QMK's, by the definition's rows and columns, or the controller's
-    // connectors -- both ruled R0... and C0... (Rico, 2026-10-17). Each cell wears its key's legends;
-    // a cell with none is faint.
-    void DiagnosticsSection::DescribeGrid(BoardDescription& board, bool controller)
+    // The controller's connectors as a plain grid, ruled R0... and C0... (Rico, 2026-10-17). Each cell
+    // wears its key's legends; a cell with none is faint.
+    void DiagnosticsSection::DescribeGrid(BoardDescription& board)
     {
         const leydenjar::Details& details = m_Info.details;
-        const uint8_t rows    = controller ? details.controllerRows : m_Keyboard.definition.matrixRows;
-        const uint8_t columns = controller ? details.controllerColumns : m_Keyboard.definition.matrixColumns;
+        const uint8_t rows    = details.controllerRows;
+        const uint8_t columns = details.controllerColumns;
 
         // Each key's legends and class, by its cell, from the board as the definition draws it.
         std::vector<const BoardKey*> keyAt(m_Keys.size(), nullptr);
@@ -731,7 +639,7 @@ namespace nazg
                 cell.geometry.row    = row;
                 cell.geometry.column = column;
 
-                const std::optional<size_t> key = controller ? KeyAtController(column, row) : KeyAt(row, column);
+                const std::optional<size_t> key = KeyAtController(column, row);
                 if (key && keyAt[*key] != nullptr)
                 {
                     cell.legends = keyAt[*key]->legends;
@@ -755,7 +663,7 @@ namespace nazg
             label.edge = BoardEdge::Top;
             label.text = "C" + std::to_string(column);
             label.keys.push_back(column);
-            if (controller && m_Mode == Mode::SignalLevels && std::find(weak.begin(), weak.end(), column) != weak.end())
+            if (std::find(weak.begin(), weak.end(), column) != weak.end())
                 label.marks |= Mark::Highlighted;
             grid.labels.push_back(std::move(label));
         }
@@ -769,35 +677,6 @@ namespace nazg
         }
 
         board = std::move(grid);
-    }
-
-    // Down now, and seen since: as the matrix view's live test.
-    void DiagnosticsSection::DescribeKeyPresses(BoardDescription& board)
-    {
-        const bool controller = m_View == View::Controller;
-        for (BoardKey& described : board.keys)
-        {
-            const via::DefinitionKey& geometry = described.geometry;
-            bool pressed = false;
-            bool seen    = false;
-            if (controller)
-            {
-                if (geometry.column < m_ControllerNow.size())
-                {
-                    pressed = (m_ControllerNow[geometry.column] >> geometry.row & 1u) != 0;
-                    seen    = (m_ControllerSeen[geometry.column] >> geometry.row & 1u) != 0;
-                }
-            }
-            else if (geometry.IsSwitch() && geometry.row < m_PressedNow.size() && geometry.column < 32)
-            {
-                pressed = (m_PressedNow[geometry.row] >> geometry.column & 1u) != 0;
-                seen    = (m_Seen[geometry.row] >> geometry.column & 1u) != 0;
-            }
-            if (pressed)
-                described.marks |= Mark::Pressed;
-            else if (seen)
-                described.marks |= Mark::Checked;
-        }
     }
 
     // Coloured by verdict -- only the problems, the keys to test plain (Rico, 2026-10-17: the dashed
@@ -925,7 +804,7 @@ namespace nazg
         const std::optional<size_t> key = m_BoardKeys[*events.hoveredKey];
         const via::DefinitionKey&   geometry = board.keys[*events.hoveredKey].geometry;
 
-        if (m_Mode == Mode::SignalLevels && key && *key < m_Health.keys.size())
+        if (key && *key < m_Health.keys.size())
             ImGui::SetTooltip("%s", TooltipOf(*key).c_str());
         else if (key)
         {
@@ -939,7 +818,7 @@ namespace nazg
         else if (m_View != View::Board)
             ImGui::SetTooltip("No key at R%d C%d", geometry.row, geometry.column);
 
-        if (m_Mode == Mode::SignalLevels && events.clickedKey && key)
+        if (events.clickedKey && key)
             ClickKey(*key);
     }
 
@@ -980,7 +859,8 @@ namespace nazg
         if (m_Link == Link::Failed)
         {
             ColouredText(PanelColour::Warning, "%s", m_Message.c_str());
-            ColouredText(PanelColour::Muted, "Choose a mode in the strip to try again.");
+            if (ImGui::Button("Try again"))
+                m_Link = Link::Closed;
         }
         else if (m_Info.thresholds.empty())
         {
@@ -988,21 +868,20 @@ namespace nazg
         }
         else
         {
-            switch (m_Mode)
-            {
-            case Mode::KeyPresses:   DrawKeyPressesPanel(); break;
-            case Mode::SignalLevels: DrawLevelsPanel(); break;
-            }
+            DrawLevelsPanel();
         }
 
         ImGui::PopTextWrapPos();
     }
 
-    // Off from the section's opening to its leaving, every mode, as the tool keeps it off while
-    // connected (Rico, 2026-10-17).
+    // Off from the section's opening to its leaving, as the tool keeps it off while connected (Rico,
+    // 2026-10-17) -- on while Nazg is in the background (Rico, 2026-11-30).
     void DiagnosticsSection::DrawKeyOutputLine()
     {
-        ColouredText(PanelColour::Warning, "Key output off: the keyboard types nothing while Diagnostics shows");
+        ColouredText(PanelColour::Warning, "%s",
+                     m_Away ? "Paused while Nazg is in the background: the keyboard types again. Come back to Nazg "
+                              "to go on."
+                            : "Key output off: the keyboard types nothing while Diagnostics shows");
     }
 
     // A controller wired to no matrix: one sentence instead of the analysis (Rico, 2026-10-17).
@@ -1017,56 +896,6 @@ namespace nazg
                      leydenjar::UnconnectedThreshold(m_Info.details.technology), what);
         ImGui::Separator();
         DrawKeyOutputLine();
-    }
-
-    void DiagnosticsSection::DrawKeyPressesPanel()
-    {
-        if (IsUnconnected())
-        {
-            DrawUnconnected("Key presses", "There are no key presses to show.");
-            return;
-        }
-
-        ImGui::AlignTextToFramePadding();   // the line has buttons: its words level with them
-        ImGui::TextUnformatted("Key presses");
-        ImGui::SameLine();
-        ColouredText(PanelColour::Muted, "press keys on the keyboard: each lights while it is down");
-
-        RightAlign(SegmentsWidth({ "Board", "QMK matrix", "Controller" }));
-        if (const int chosen = Segments({ "Board", "QMK matrix", "Controller" }, static_cast<int>(m_View)); chosen >= 0)
-            m_View = static_cast<View>(chosen);
-        ImGui::Separator();
-
-        // Two independent reads of the same switches, alike on a healthy board: said, or the second
-        // looks like a duplicate (tester-feedback.md, 7).
-        if (m_View == View::QmkMatrix)
-            ColouredText(PanelColour::Muted, "QMK's matrix: each key at the row and column the firmware gives it. "
-                                             "Controller reads the controller's connectors themselves. On a healthy "
-                                             "board the two agree; a key lit in one and not the other points at the "
-                                             "mapping between them.");
-        else if (m_View == View::Controller)
-            ColouredText(PanelColour::Muted, "The controller's connectors, read straight from them, before QMK maps "
-                                             "them to its rows and columns. QMK matrix reads the firmware's own. On a "
-                                             "healthy board the two agree; a key lit in one and not the other points "
-                                             "at the mapping between them.");
-
-        size_t seen = 0;
-        for (const Key& key : m_Keys)
-            if (key.row < m_Seen.size() && key.column < 32 && (m_Seen[key.row] >> key.column & 1u) != 0)
-                ++seen;
-
-        ImGui::AlignTextToFramePadding();
-        DrawKeyOutputLine();
-        char count[64];
-        std::snprintf(count, sizeof(count), "seen %zu of %zu keys", seen, m_Keys.size());
-        RightAlign(ImGui::CalcTextSize(count).x + ImGui::GetStyle().ItemSpacing.x + ButtonWidth("Clear"));
-        ColouredText(PanelColour::Muted, "%s", count);
-        ImGui::SameLine();
-        if (ImGui::Button("Clear"))
-        {
-            std::fill(m_Seen.begin(), m_Seen.end(), 0u);
-            std::fill(m_ControllerSeen.begin(), m_ControllerSeen.end(), uint8_t{ 0 });
-        }
     }
 
     // --- Signal levels ----------------------------------------------------------------------------

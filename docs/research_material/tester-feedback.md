@@ -626,7 +626,7 @@ agreed with Rico** unless the table says so.*
 | 28 | Device: the R key always lit | Misread | It holds `QK_BOOT`; nothing on the key says so | 2026-11-17, the combination animated |
 | 29 | The window always opens on the leftmost screen | Bug | Its place is remembered, but not while maximized: likely cause | 2026-11-17, untested (one screen here) |
 | 30 | The interface in other languages | Feature | Planned for later (no UI code may rule it out); not now | |
-| 31 | The key test on a Leyden Jar board: hide it, drop "Press every key once" | Design | Hiding: no, it tests the keymap; a line pointing to Signal levels | Set aside, nothing changed (Rico, 2026-11-17) |
+| 31 | The key test on a Leyden Jar board: hide it, drop "Press every key once" | Design | Hiding: no, it tests the keymap; a line pointing to Signal levels | Set aside, nothing changed (Rico, 2026-11-17); reopened 2026-11-30, mockup |
 | 32 | Everything at once; all Tools top-level | Design | Item 10 again; 25 and 26 answer it without a new navigation | |
 | 33 | Liked: the HTML report, the other keys moved by a press | Praise | Both built 2026-11-15 | n/a |
 
@@ -685,7 +685,7 @@ list either way. So the numbers are always on the keys, the sample key always on
 line; the setting went with the button (`tools.diagnostics.levels`, an older file's key kept unread),
 and Save report...'s own Levels button too -- two views, board and controller, instead of four. The
 cost: numbers on every key in a small window, item 2's open second half. Key presses' fold-in is
-still to decide.
+still to decide -- proposed instead (Rico, 2026-11-30): Key presses moved to the key test, item 31.
 
 ## 26. Device in one place
 
@@ -852,6 +852,11 @@ keymap test away from those boards' owners.
 
 **Set aside** (Rico, 2026-11-17): neither the line nor hiding, at least for now -- the key test stays
 as it is on every board. Not to be proposed again unless Rico reopens it.
+
+**Reopened by Rico** (2026-11-30), another way: on a Leyden Jar board the key test's Switches read the
+controller's scan of QMK's matrix, key output off, and Key presses leaves Diagnostics -- item 25's
+fold-in answered by moving the presses out. Mockup `ui-design/key-test-switches.html`; ui-design.md,
+"The key test", end.
 
 ## 32. Everything at once
 

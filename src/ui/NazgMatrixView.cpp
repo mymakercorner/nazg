@@ -6,10 +6,13 @@
 #include <algorithm>
 #include <exception>
 #include <map>
+#include <string>
 #include <utility>   // std::exchange, std::move
+#include <variant>
 
 #include "imgui.h"
 
+#include "adapters/leydenjar/NazgLeydenJarProtocol.h"
 #include "adapters/vial/NazgVialProtocol.h"
 #include "model/NazgHostKeys.h"
 #include "transport/NazgDeviceChannel.h"
@@ -53,6 +56,17 @@ namespace nazg
         via::SwitchMatrixState Empty(uint8_t rows, uint8_t columns)
         {
             return { rows, columns, std::vector<uint8_t>(rows * ((columns + 7u) / 8u), 0) };
+        }
+
+        // A key hovered in the live test: its name, as Signal levels names it, and QMK's row and column
+        // (Rico, 2026-11-30) -- an empty key only its place.
+        std::string LiveTooltip(const BoardKey& key)
+        {
+            const std::string place = "row " + std::to_string(key.geometry.row) + ", column " +
+                                      std::to_string(key.geometry.column);
+            const auto*       legend = std::get_if<KeycapLegend>(&key.legends);
+            const std::string name   = legend ? CaptionOf(*legend) : std::string();
+            return name.empty() ? place : name + "  ·  " + place;
         }
 
         // "R4 C10", as the rulers say it.
@@ -171,6 +185,16 @@ namespace nazg
         StopLiveTest();
     }
 
+    // A Leyden Jar board's switches pause while Nazg is in the background: the board closed once its
+    // reading is back, so its keys type again in the window in front (Rico, 2026-11-30). What was seen
+    // stays; DescribeBoard() opens the board again when Nazg is back. Called minimized too.
+    void MatrixView::InBackground(bool inBackground)
+    {
+        m_Away = inBackground && ReadsLeydenJar() && m_Method == Method::Switches;
+        if (m_Away && !IsBusy())
+            m_Channel.reset();
+    }
+
     void MatrixView::StopLiveTest()
     {
         if (IsBusy() || m_Live == Live::Off)
@@ -206,7 +230,8 @@ namespace nazg
             }
             else if (m_Live == Live::Running && !m_Channel)
             {
-                m_Request = StartLive();
+                if (!m_Away)
+                    m_Request = StartLive();
             }
             else if (m_Live == Live::Running && ImGui::GetTime() - m_LastPoll >= c_PollInterval)
             {
@@ -250,10 +275,12 @@ namespace nazg
 
     void MatrixView::OnBoardEvents(const BoardDescription& board, const BoardEvents& events)
     {
-        // No focus in the live test; what Wiring had pinned waits for it.
+        // No focus in the live test, only a key's place said; what Wiring had pinned waits for it.
         if (IsLiveShown())
         {
             m_Hovered = {};
+            if (events.hoveredKey && board.keys[*events.hoveredKey].geometry.IsSwitch())
+                ImGui::SetTooltip("%s", LiveTooltip(board.keys[*events.hoveredKey]).c_str());
             return;
         }
 
@@ -415,6 +442,12 @@ namespace nazg
             ColouredText(PanelColour::Success, "Testing the switches");
             ColouredText(PanelColour::Muted, "The board reports which of its switches are pressed, whatever they send%s",
                          m_SwitchesConfirmed ? "." : " -- if it reports them: press any key.");
+            // Its own line, in the warning's colour, as Diagnostics says it (Rico, 2026-11-30).
+            if (ReadsLeydenJar())
+                ColouredText(PanelColour::Warning, "%s",
+                             m_Away ? "Paused while Nazg is in the background: the keyboard types again. Come back "
+                                      "to Nazg to go on."
+                                    : "Key output off: the keyboard types nothing while the switches are tested");
             return;
         case Method::Computer:
             ColouredText(PanelColour::Warning, "Testing what the computer receives");
@@ -429,6 +462,8 @@ namespace nazg
                                              "nothing -- a layer key, an empty one -- cannot be tested this way, and is "
                                              "hatched; keys sending the same thing light together, marked ?. Keys the "
                                              "system keeps may never arrive.");
+            if (ReadsLeydenJar())
+                ColouredText(PanelColour::Muted, "The keyboard types again: what it types is what this test reads.");
             return;
         }
     }
@@ -659,6 +694,22 @@ namespace nazg
         try
         {
             m_Channel.emplace(co_await HidDeviceChannel::Open(m_Transport, m_Path));
+
+            // A Leyden Jar board: the controller's scan of QMK's matrix, answered locked or not, so no
+            // lock to ask and no first press to wait for. Key output off first, on again by the
+            // channel's farewell whichever way the board is closed.
+            if (ReadsLeydenJar())
+            {
+                leydenjar::Protocol      leydenJar(*m_Channel);
+                co_await leydenJar.TurnKeyOutputOffUntilClosed();
+                const leydenjar::Details details = co_await leydenJar.GetDetails();
+                m_LeydenJarRows     = std::min(details.logicalRows, rows);
+                m_SwitchesConfirmed = true;
+                m_Live              = Live::Running;
+                m_LastPoll          = 0.0;
+                co_return;
+            }
+
             vial::Protocol vial(*m_Channel);
 
             if (m_IsVial)
@@ -712,11 +763,27 @@ namespace nazg
     {
         try
         {
+            const uint8_t rows    = m_Keyboard.definition.matrixRows;
+            const uint8_t columns = m_Keyboard.definition.matrixColumns;
+
+            // A Leyden Jar board: QMK's rows as the controller scans them, bit n column n.
+            if (ReadsLeydenJar())
+            {
+                leydenjar::Protocol         leydenJar(*m_Channel);
+                const std::vector<uint32_t> scanned = co_await leydenJar.ReadLogicalMatrix(m_LeydenJarRows);
+                via::SwitchMatrixState      reading = Empty(rows, columns);
+                for (size_t row = 0; row < scanned.size() && row < rows; ++row)
+                    for (uint8_t column = 0; column < columns && column < 32; ++column)
+                        if ((scanned[row] >> column & 1u) != 0)
+                            SetPressed(reading, static_cast<uint8_t>(row), column);
+                AddReading(m_Readings, reading);
+                co_return;
+            }
+
             via::Protocol via(*m_Channel);
             const double  sent = ImGui::GetTime();
 
-            const via::SwitchMatrixState reading = co_await via.GetSwitchMatrixState(
-                m_Format, m_Keyboard.definition.matrixRows, m_Keyboard.definition.matrixColumns);
+            const via::SwitchMatrixState reading = co_await via.GetSwitchMatrixState(m_Format, rows, columns);
             AddReading(m_Readings, reading);
 
             // The first press decides: shown by the matrix, the switches are read; heard by the

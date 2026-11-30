@@ -972,7 +972,9 @@ int main(int, char**)
             }
 
             // Before the minimized early-out below, otherwise board work stalls for as long as
-            // the window stays minimized.
+            // the window stays minimized. In front: it has the keyboard and is not minimized.
+            const SDL_WindowFlags windowFlags = SDL_GetWindowFlags(pWindow);
+            app.OnInFront((windowFlags & SDL_WINDOW_INPUT_FOCUS) != 0 && (windowFlags & SDL_WINDOW_MINIMIZED) == 0);
             app.BeforeFrame();
 
             // The scale of the display the window is on, asked every frame rather than on SDL's

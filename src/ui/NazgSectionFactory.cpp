@@ -68,7 +68,7 @@ namespace nazg
                                                    context.definitionSource);
         case SectionKind::Diagnostics:
             return std::make_unique<DiagnosticsSection>(transport, path, keyboard, legends, context.safeMargins,
-                                                        context.diagnosticsPage, context.identity, context.definitionBytes,
+                                                        context.identity, context.definitionBytes,
                                                         context.appVersion);
         default:
             return std::make_unique<PlaceholderSection>(std::move(planned));
