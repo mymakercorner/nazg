@@ -162,10 +162,12 @@ exists, where, and how far it has been proven.
 
 ## Proven on hardware, and not
 
-Boards at hand: **Model F B104** (Vial 6, Rico's daily keyboard -- let him make the writes),
-**Aquanaut** (VIA 12, definition in Rico's QMK fork), **Phoenix Project No 1** (VIA registry),
-**Concordia** (VIA), **F77** (Vial 6, Leyden Jar controller; secure mode since 2026-10-18 -- the
-one board to unlock).
+Boards at hand: **B104** (Vial 6: a bare Leyden Jar controller with the B104 Beam Spring firmware,
+wired to no matrix -- its keys never press; let Rico make the writes), **Aquanaut** (VIA 12,
+definition in Rico's QMK fork), **Phoenix Project No 1** (VIA registry), **Concordia** (VIA),
+**F77** (Vial 6, Leyden Jar controller; secure mode since 2026-10-18 -- the one board to unlock).
+**No Beam Spring keyboard** (Rico, 2026-11-30): what differs on one -- the inverted comparator bits,
+the key test through the controller -- waits for a tester who has one.
 
 | Seen working | Never met real hardware |
 |---|---|
@@ -273,11 +275,12 @@ Release on all three systems, 49 tests each; build-and-release.md, "Windows on G
 run" and "Making one").
 
 **In progress** (Rico, 2026-10-17, ahead of CI): the Leyden Jar diagnostics, built from the two
-mockups (ui-design.md, "Plugins", "Built"), seen working on Rico's F77 (2026-10-17) -- never tested
-on the B104, his daily board; the choices made in the build wait for his review. Read on the B104 controller (2026-10-17): protocol 0.9.1, 8x18, Beam Spring, one
-bin (threshold 300, reference 376), levels 375-378; its controller bits are raw, set = released on
-a Beam Spring. A controller wired to no working matrix is forced to all released by the firmware
-(FF on a Beam Spring, 0 on a Model F) and every threshold set to a sentinel: the section says so.
+mockups (ui-design.md, "Plugins", "Built"), seen working on Rico's F77 (2026-10-17) -- never on a
+Beam Spring keyboard, none at hand; the choices made in the build wait for his review. Read on the
+B104 controller (2026-10-17): protocol 0.9.1, 8x18, Beam Spring, one bin (threshold 300, reference
+376), levels 375-378; its controller bits are raw, set = released on a Beam Spring. A controller
+wired to no working matrix is forced to all released by the firmware (FF on a Beam Spring, 0 on a
+Model F) and every threshold set to a sentinel: the section says so.
 
 # Prior research — read before re-researching anything
 
@@ -462,9 +465,10 @@ but it means code cannot be moved between Nazg and the older Leyden Jar tool unc
 # Build order
 
 1. **Vial first — done.** Self-describing devices made the pipeline testable end to end
-   without touching definition sourcing, and it dogfoods on the Model F Labs B104 running
-   Rico's own `leyden_jar` controller firmware. Protocol, definition decode and the
-   keyboard model all landed this way, verified against hardware at each step.
+   without touching definition sourcing, and it dogfoods on a Leyden Jar controller with the
+   B104 firmware -- Rico's own `leyden_jar` firmware, the controller bare. Protocol,
+   definition decode and the keyboard model all landed this way, verified against hardware at
+   each step.
 2. **Keycode dictionary** — turning `0x002A` into `KC_BSPC` and back. Version-keyed: QMK's
    keycode spec has nine versions and both values and names move between them. The tables
    are plain committed C++ source derived from QMK's keycode JSON — **no generator in the
