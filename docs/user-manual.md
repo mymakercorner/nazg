@@ -851,7 +851,7 @@ risk, failing or not pressed yet. Hover a row to see its keys on the board, or i
 number to see just those; hover a column's name for what it means. When the keys at risk gather in
 one bin, its threshold rather than the keys is likely to blame.
 
-![Signal levels: 15 keys good, F followed](user-manual/diagnostics-signal-levels.png)
+![Signal levels: 19 keys good, F followed](user-manual/diagnostics-signal-levels.png)
 
 ![The Bin map on an F77: three bins, bin 0 holding no key](user-manual/diagnostics-bin-map.png)
 

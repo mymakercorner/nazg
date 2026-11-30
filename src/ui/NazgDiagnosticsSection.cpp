@@ -32,6 +32,9 @@ namespace nazg
         // inside (ui-design.md, "Plugins", "Room": the panel keeps one height).
         constexpr float c_ListMinHeight = 150.0f;
 
+        // Signal levels' instruction beside the controls of its line, never narrower than this, at a 13 px font.
+        constexpr float c_InstructionMinWidth = 250.0f;
+
         // The mockups' sizes are at a 13 px font: everything drawn scales with the interface's.
         float Unit()
         {
@@ -163,11 +166,17 @@ namespace nazg
         }
 
         // On the line of the item before, so that `width` ends at the right edge -- never back over
-        // that item.
+        // that item; on a line of its own when there is no room beside it, rather than past the edge
+        // (Rico, 2026-11-30; tester-feedback.md, 2: a small window).
         void RightAlign(float width)
         {
             ImGui::SameLine();
-            const float room = ImGui::GetContentRegionAvail().x;
+            float room = ImGui::GetContentRegionAvail().x;
+            if (room < width)
+            {
+                ImGui::NewLine();
+                room = ImGui::GetContentRegionAvail().x;
+            }
             if (room > width)
                 ImGui::SetCursorPosX(ImGui::GetCursorPosX() + room - width);
         }
@@ -910,12 +919,6 @@ namespace nazg
 
         const float u = Unit();
 
-        // The first line: the instruction, then the margins, the numbers' legend and the view.
-        ImGui::AlignTextToFramePadding();
-        ImGui::TextUnformatted("Signal levels");
-        ImGui::SameLine();
-        ColouredText(PanelColour::Muted, "press each key firmly twice, holding it a moment: the second press shows the keys it moves");
-
         // For everyone, Advanced tools or not -- Diagnostics is an expert's section (Rico, 2026-10-17): the threshold
         // margins, 3 unless changed for the session, set apart by a divider from the sample key and
         // Board / Controller.
@@ -926,7 +929,23 @@ namespace nazg
         const float width   = SegmentsWidth({ "Board", "Controller" }) + ImGui::CalcTextSize("Threshold margin").x +
                             ImGui::CalcTextSize("rest").x + ImGui::CalcTextSize("press").x + 2 * field + divider +
                             legend + 5 * spacing;
+
+        // The first line: the title with the instruction under it, wrapped in the room beside the controls --
+        // the height the sample key gives the line anyway (Rico, 2026-11-30: on one line, it pushed the
+        // controls past the edge of a window 1600 wide). Too little room, and the instruction takes the
+        // panel's width, the controls the line under it.
+        const float room   = ImGui::GetContentRegionAvail().x - width - 2 * spacing;
+        const bool  beside = room >= c_InstructionMinWidth * u;
+        ImGui::BeginGroup();
+        ImGui::AlignTextToFramePadding();
+        ImGui::TextUnformatted("Signal levels");
+        ImGui::PushTextWrapPos(beside ? ImGui::GetCursorPosX() + room : 0.0f);
+        ColouredText(PanelColour::Muted, "Press each key firmly twice, alone, holding it a moment: the second press shows "
+                                         "the keys it moves");
+        ImGui::PopTextWrapPos();
+        ImGui::EndGroup();
         RightAlign(width);
+        ImGui::AlignTextToFramePadding();   // its words level with its fields, as the title's line had them
         {
             const char* explained = "How close to its threshold a key may get before it is at risk, each side's.";
             ColouredText(PanelColour::Muted, "Threshold margin");
