@@ -236,6 +236,9 @@ the key test through the controller -- waits for a tester who has one.
   the picker says an import is for another keyboard and why it must not be used (a tester's K10 HE
   reports `3434:0EA7`, which no published file carries; via-registry.md).
 - **Deferred**: library export / import (a web-build need).
+- **Deferred, on the to-do list** (Rico, 2026-11-30): the host layout guessed from the computer on
+  first start, until the user picks one -- about half a day, no new UI; the plan is in
+  tester-feedback.md, item 18.
 - **Built**: the display scale followed (2026-11-07, a tester's two monitors) -- the scale of the
   display the window is on, asked every frame (ui-design.md, "Open points"). Seen following
   Windows' scaling changed while Nazg ran (Rico); two monitors wait for the tester.

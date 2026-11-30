@@ -458,6 +458,15 @@ Separately, and smaller: **guessed from the computer on first start** -- on the 
 `Main.cpp`, one more `PlatformServices` value); in Chrome `navigator.keyboard.getLayoutMap()`. Kept
 until the user picks one; nothing when no table matches.
 
+**Deferred** (Rico, 2026-11-30: on the to-do list, not now). Weighed at about half a day, no new UI:
+the shell reads the character each letter and symbol position types, unshifted, and hands it to App;
+a core function scores the 69 tables of `NazgHostLayoutTable.cpp` by the plain legends that agree,
+with a CTest test (German, French, US, Swiss); on start, while `hostLayoutChosen` is false, the best
+match is taken without marking it chosen -- Macros still asks, a later start guesses again. Ties:
+US against US International (dead keys only) goes to the default US; PC against Mac variants by the
+platform; any tie left picks one, never worse than today's US. The header looks the same guessed or
+chosen (Rico, 2026-11-16). Testable on Windows by switching the input language.
+
 ## 19. International keycodes, and what a shifted key types
 
 > "international QMK keycodes don't seem to be recognized/if combined with a modifier like the 7 in
