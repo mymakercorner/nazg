@@ -110,6 +110,13 @@ tag pushed, all nine jobs green in eight minutes, the notes written by Claude
 (`dist/release-notes-0.1.0-test.8.md`) and set on the draft, published, and the Pages run online in
 five -- the live page asking for `nazg.js?v=0.1.0-test.8`.
 
+**`0.1.0-test.9`** (2026-11-30) the same, every step on Rico's word, the community pin left at
+v2026.11.28 (the K10 HE's `0EA7` file). The two pushes before it showed red only because macOS
+Debug got no GitHub runner ("not acquired by Runner"), every other job green; the version commit's
+run, all green, was waited for before the tag. Nine jobs green, the notes
+(`dist/release-notes-0.1.0-test.9.md`) set on the draft, published, the Pages run online -- the live
+page asking for `nazg.js?v=0.1.0-test.9`.
+
 *Run workflow* on the Actions tab does all of it but the release -- a rehearsal, its packages
 kept as the run's artifacts for a tester. The packages a release carries: `nazg-<v>-windows-x64.zip`,
 `nazg-<v>-manual.html`, `nazg-<v>-linux-x86_64.AppImage`, `nazg-<v>-macos-arm64.zip`. Building

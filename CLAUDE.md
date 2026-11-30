@@ -251,11 +251,19 @@ the key test through the controller -- waits for a tester who has one.
   version draws a board), released too. Still open: what Nazg does in a small window (item 2's
   second half).
 
-**Released** `0.1.0-test.8` (2026-11-16), with the web build: the Keychron Switches section, the
+**Released** `0.1.0-test.9` (2026-11-30), with the web build: the Switches section completed
+(advanced keys, SOCD, the gamepad curve, calibration) and in the manual, the K10 HE's `0EA7` file
+(community v2026.11.28), Device in one place, Diagnostics one page with the switches tested in Matrix,
+the pause in the background, a maximized window kept on its display, the web page's failure messages
+-- most of it answers to the Leyden Jar tester's fifth round. To ask with it: that tester, items 23
+(which renderer on Windows 10) and 29 (does he run maximized), and his view of the one-page
+Diagnostics (25, 31, 32); the macOS tester, 13 (the blur) and 14 (Orion), still unanswered; the user
+of item 12, whether the definition tooltip answers him.
+
+**Before**: `0.1.0-test.8` (2026-11-16), with the web build: the Keychron Switches section, the
 host layout in the header, international keycodes, the key test on Switches, Signal levels' coupling
 and Save report..., the OpenGL fallback -- most of it answers to the macOS tester's report and the
-Vulkan suggestion (tester-feedback.md, third and fourth rounds). Waiting on that tester: items 13
-(the blur, questions asked) and 14 (Orion). The manual still lacks the Switches section.
+Vulkan suggestion (tester-feedback.md, third and fourth rounds).
 
 **Before**: the testers' reports on the seventh test build, `0.1.0-test.7` (2026-11-07), almost all
 of it answers to the Leyden Jar tester's report on test.6: first, **does it start on his Windows 10
