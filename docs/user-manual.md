@@ -841,6 +841,8 @@ with why, and under its presses a line per key moving it shows how far.
 keyboard, every key's levels and why, the board and the controller's connectors, and every reading
 since Clear inside it. It opens in any browser, with nothing to install; click a key there as in
 Nazg. Some company mail refuses web pages as attachments: zip it, or share a link to it.
+**Whole board**, beside Keys, puts every key on two rows as one dot each -- its level at rest, and
+its firmest press -- with the threshold between them: a dot in an orange zone is a key at risk.
 **Bin map**, beside Keys and Whole board, shows the controller's calibration, one row per bin: at
 power-up the controller sorts the keys by their level at rest into bins, each with its own
 threshold. Each row gives the bin's threshold and level at rest, its number of keys, the key
@@ -849,7 +851,9 @@ risk, failing or not pressed yet. Hover a row to see its keys on the board, or i
 number to see just those; hover a column's name for what it means. When the keys at risk gather in
 one bin, its threshold rather than the keys is likely to blame.
 
-![Signal levels: 28 keys good, F selected](user-manual/diagnostics-signal-levels.png)
+![Signal levels: 15 keys good, F followed](user-manual/diagnostics-signal-levels.png)
+
+![The Bin map on an F77: three bins, bin 0 holding no key](user-manual/diagnostics-bin-map.png)
 
 ---
 
